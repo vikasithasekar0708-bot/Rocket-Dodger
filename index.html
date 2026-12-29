@@ -58,15 +58,27 @@
             Your browser does not support HTML canvas. Please use a modern browser to play.
           </canvas>
           <div class="game-overlay" id="game-overlay">
-            <div class="overlay-card">
-              <div class="rocket-badge" aria-hidden="true">✦</div>
-              <p class="overlay-kicker" id="overlay-kicker">PILOT, YOUR SHIP IS READY</p>
-              <h2 id="overlay-title">Ready for<br>liftoff?</h2>
-              <p class="overlay-copy" id="overlay-copy">Dodge the incoming asteroids and see how far you can fly.</p>
-              <button class="launch-button" id="start-button" type="button">
-                <span id="button-label">START FLIGHT</span><span aria-hidden="true">↗</span>
-              </button>
-              <p class="overlay-hint">PRESS <kbd>ENTER</kbd> TO LAUNCH</p>
+            <div class="title-screen" id="title-screen">
+              <div class="title-emblem" aria-hidden="true"><span>✦</span><i></i></div>
+              <p class="overlay-kicker" id="overlay-kicker">DEEP SPACE SURVIVAL // 01</p>
+              <h2 class="title-logo" id="overlay-title">ROCKET<br><span>DODGER</span></h2>
+              <p class="overlay-copy" id="overlay-copy">The asteroid belt is closing in.<br>How long can you stay in orbit?</p>
+              <div class="title-actions" id="title-actions">
+                <button class="launch-button" id="start-button" type="button"><span id="button-label">START GAME</span><span aria-hidden="true">↗</span></button>
+                <button class="secondary-button" id="instructions-button" type="button"><span>INSTRUCTIONS</span><span aria-hidden="true">⌄</span></button>
+                <div class="theme-picker" aria-label="Choose a space theme">
+                  <span class="theme-label">FLIGHT DECK</span>
+                  <button class="theme-button active" type="button" data-theme="nebula" aria-label="Nebula theme" aria-pressed="true"><span></span></button>
+                  <button class="theme-button" type="button" data-theme="aurora" aria-label="Aurora theme" aria-pressed="false"><span></span></button>
+                  <button class="theme-button" type="button" data-theme="ember" aria-label="Ember theme" aria-pressed="false"><span></span></button>
+                </div>
+              </div>
+              <div class="instruction-panel" id="instruction-panel" hidden>
+                <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or</span> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> <span>to steer</span></p>
+                <p>Slip between the drifting space debris. One collision ends your run.</p>
+                <button class="back-button" id="back-button" type="button">← BACK TO LAUNCH</button>
+              </div>
+              <p class="overlay-hint" id="overlay-hint">PRESS <kbd>ENTER</kbd> TO LAUNCH</p>
             </div>
           </div>
         </div>

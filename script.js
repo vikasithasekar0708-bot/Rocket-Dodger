@@ -13,6 +13,10 @@
   const overlayKicker = document.querySelector('#overlay-kicker');
   const overlayTitle = document.querySelector('#overlay-title');
   const overlayCopy = document.querySelector('#overlay-copy');
+  const titleActions = document.querySelector('#title-actions');
+  const instructionPanel = document.querySelector('#instruction-panel');
+  const overlayHint = document.querySelector('#overlay-hint');
+  const themeButtons = document.querySelectorAll('.theme-button');
 
   const WIDTH = 960;
   const HEIGHT = 600;
@@ -92,28 +96,46 @@
       bestScoreElement.textContent = formatScore(bestScore);
     }
     overlayKicker.textContent = 'FLIGHT COMPLETE';
-    overlayTitle.innerHTML = 'Ship\'s down.<br>Run it back?';
+    overlayTitle.innerHTML = 'FLIGHT<br><span>ENDED</span>';
     overlayCopy.textContent = `You traveled ${formatScore(score)} light-years. Think you can beat that?`;
     buttonLabel.textContent = 'TRY AGAIN';
+    titleActions.hidden = false;
+    instructionPanel.hidden = true;
+    overlayHint.hidden = false;
     overlay.classList.remove('hidden');
+  }
+
+  function createAsteroid(x, y, radius, speed) {
+    const points = Array.from({ length: 9 }, (_, index) => {
+      const angle = (Math.PI * 2 * index) / 9;
+      const variation = 0.72 + Math.random() * 0.5;
+      return { x: Math.cos(angle) * radius * variation, y: Math.sin(angle) * radius * variation };
+    });
+    asteroids.push({
+      x,
+      y: Math.max(28, Math.min(HEIGHT - 28, y)),
+      radius,
+      points,
+      rotation: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 1.8,
+      speed,
+    });
   }
 
   function spawnAsteroid() {
     const radius = 17 + Math.random() * 25;
-    const points = Array.from({ length: 9 }, (_, index) => {
-      const angle = (Math.PI * 2 * index) / 9;
-      const variation = 0.77 + Math.random() * 0.42;
-      return { x: Math.cos(angle) * radius * variation, y: Math.sin(angle) * radius * variation };
-    });
-    asteroids.push({
-      x: WIDTH + radius,
-      y: 35 + Math.random() * (HEIGHT - 70),
-      radius,
-      points,
-      rotation: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 1.5,
-      speed: 185 + Math.min(score * 0.35, 145) + Math.random() * 65,
-    });
+    const x = WIDTH + radius;
+    const y = 35 + Math.random() * (HEIGHT - 70);
+    const speed = 185 + Math.min(score * 0.35, 145) + Math.random() * 65;
+    createAsteroid(x, y, radius, speed);
+
+    // Each wave includes loose fragments, scattering more hazards across the flight path.
+    const fragmentCount = 2 + Math.floor(Math.random() * 3);
+    for (let index = 0; index < fragmentCount; index += 1) {
+      const offsetX = 28 + Math.random() * 78;
+      const offsetY = (Math.random() - 0.5) * 145;
+      createAsteroid(x + offsetX, y + offsetY, 7 + Math.random() * 10, speed * (0.88 + Math.random() * 0.22));
+    }
   }
 
   function update(delta) {
@@ -219,12 +241,13 @@
         else ctx.lineTo(point.x, point.y);
       });
       ctx.closePath();
-      ctx.fillStyle = '#29364c';
-      ctx.strokeStyle = '#8090a9';
+      ctx.fillStyle = asteroid.radius < 14 ? '#526079' : '#29364c';
+      ctx.strokeStyle = asteroid.radius < 14 ? '#a0aec7' : '#8090a9';
       ctx.lineWidth = 2;
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(8, 14, 29, 0.45)';
+      ctx.fillStyle = 'rgba(8, 14, 29, 0.48)';
       ctx.beginPath(); ctx.arc(-asteroid.radius * 0.2, -asteroid.radius * 0.12, asteroid.radius * 0.18, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(asteroid.radius * 0.27, asteroid.radius * 0.2, asteroid.radius * 0.1, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
   }
@@ -244,10 +267,32 @@
   }
 
   startButton.addEventListener('click', startGame);
+  document.querySelector('#instructions-button').addEventListener('click', () => {
+    titleActions.hidden = true;
+    instructionPanel.hidden = false;
+    overlayHint.hidden = true;
+  });
+  document.querySelector('#back-button').addEventListener('click', () => {
+    titleActions.hidden = false;
+    instructionPanel.hidden = true;
+    overlayHint.hidden = false;
+  });
+  themeButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const theme = button.dataset.theme;
+      document.body.dataset.theme = theme;
+      themeButtons.forEach((option) => {
+        const selected = option === button;
+        option.classList.toggle('active', selected);
+        option.setAttribute('aria-pressed', String(selected));
+      });
+    });
+  });
   window.addEventListener('keydown', (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(key)) event.preventDefault();
     keys.add(key);
+    if (key === 'Enter' && state !== 'playing' && !instructionPanel.hidden) return;
     if (key === 'Enter' && state !== 'playing') startGame();
   });
   window.addEventListener('keyup', (event) => {
