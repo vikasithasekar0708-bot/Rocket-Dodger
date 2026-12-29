@@ -17,10 +17,12 @@
   const instructionPanel = document.querySelector('#instruction-panel');
   const overlayHint = document.querySelector('#overlay-hint');
   const themeButtons = document.querySelectorAll('.theme-button');
+  const touchButtons = document.querySelectorAll('.touch-button');
 
   const WIDTH = 960;
   const HEIGHT = 600;
   const keys = new Set();
+  const touchDirections = new Set();
   const stars = Array.from({ length: 105 }, () => ({
     x: Math.random() * WIDTH,
     y: Math.random() * HEIGHT,
@@ -63,7 +65,7 @@
   }
 
   function resetGame() {
-    rocket = { x: 150, y: HEIGHT - 58, radius: 17, speed: 330, tilt: 0 };
+    rocket = { x: 150, y: HEIGHT - 58, radius: 17, speed: 420, tilt: 0, velocityX: 0, velocityY: 0 };
     asteroids = [];
     score = 0;
     spawnTimer = 0;
@@ -149,12 +151,34 @@
 
     if (state !== 'playing') return;
 
-    const directionX = Number(keys.has('ArrowRight') || keys.has('d')) - Number(keys.has('ArrowLeft') || keys.has('a'));
+    const directionX = Number(keys.has('ArrowRight') || keys.has('d') || touchDirections.has('right')) - Number(keys.has('ArrowLeft') || keys.has('a') || touchDirections.has('left'));
     const directionY = Number(keys.has('ArrowDown') || keys.has('s')) - Number(keys.has('ArrowUp') || keys.has('w'));
     const length = Math.hypot(directionX, directionY) || 1;
-    rocket.x = Math.max(34, Math.min(WIDTH - 34, rocket.x + (directionX / length) * rocket.speed * delta));
-    rocket.y = Math.max(34, Math.min(HEIGHT - 34, rocket.y + (directionY / length) * rocket.speed * delta));
-    rocket.tilt = directionY * 0.13;
+    const acceleration = rocket.speed * 5;
+    const maxSpeed = rocket.speed;
+    rocket.velocityX += (directionX / length) * acceleration * delta;
+    rocket.velocityY += (directionY / length) * acceleration * delta;
+
+    if (directionX === 0) rocket.velocityX *= Math.exp(-7 * delta);
+    if (directionY === 0) rocket.velocityY *= Math.exp(-7 * delta);
+
+    const velocity = Math.hypot(rocket.velocityX, rocket.velocityY);
+    if (velocity > maxSpeed) {
+      rocket.velocityX = (rocket.velocityX / velocity) * maxSpeed;
+      rocket.velocityY = (rocket.velocityY / velocity) * maxSpeed;
+    }
+
+    const nextX = rocket.x + rocket.velocityX * delta;
+    const nextY = rocket.y + rocket.velocityY * delta;
+    const minX = 36;
+    const maxX = WIDTH - 36;
+    const minY = 30;
+    const maxY = HEIGHT - 30;
+    rocket.x = Math.max(minX, Math.min(maxX, nextX));
+    rocket.y = Math.max(minY, Math.min(maxY, nextY));
+    if (rocket.x === minX || rocket.x === maxX) rocket.velocityX = 0;
+    if (rocket.y === minY || rocket.y === maxY) rocket.velocityY = 0;
+    rocket.tilt = Math.max(-0.2, Math.min(0.2, rocket.velocityY / maxSpeed * 0.2));
 
     score += delta * 100;
     scoreElement.textContent = formatScore(score);
@@ -412,7 +436,35 @@
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     keys.delete(key);
   });
-  window.addEventListener('blur', () => keys.clear());
+  touchButtons.forEach((button) => {
+    const direction = button.dataset.touchDirection;
+    const release = (event) => {
+      if (event) event.preventDefault();
+      touchDirections.delete(direction);
+      button.classList.remove('pressed');
+      if (button.hasPointerCapture?.(event?.pointerId)) button.releasePointerCapture(event.pointerId);
+    };
+
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      touchDirections.add(direction);
+      button.classList.add('pressed');
+      try {
+        button.setPointerCapture?.(event.pointerId);
+      } catch {
+        // Synthetic pointer events used by some browsers and test tools cannot be captured.
+      }
+    });
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('lostpointercapture', release);
+    button.addEventListener('contextmenu', (event) => event.preventDefault());
+  });
+  window.addEventListener('blur', () => {
+    keys.clear();
+    touchDirections.clear();
+    touchButtons.forEach((button) => button.classList.remove('pressed'));
+  });
   window.addEventListener('resize', resizeCanvas);
 
   bestScoreElement.textContent = formatScore(bestScore);

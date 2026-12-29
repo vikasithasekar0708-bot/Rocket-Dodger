@@ -219,6 +219,10 @@ h1 span { color: var(--lime); }
 .hud-indicator.active { background: var(--lime); box-shadow: 0 0 10px rgba(196, 243, 107, 0.7); }
 .canvas-wrap { position: relative; overflow: hidden; width: 100%; aspect-ratio: 8 / 5; background: #080e1d; }
 canvas { display: block; width: 100%; height: 100%; }
+.touch-controls { position: absolute; z-index: 2; right: 14px; bottom: 14px; left: 14px; display: none; justify-content: space-between; pointer-events: none; }
+.touch-button { width: 56px; height: 56px; display: grid; place-items: center; border: 1px solid rgba(173, 200, 255, 0.48); border-radius: 50%; color: #e8f4ff; background: rgba(37, 57, 101, 0.5); box-shadow: 0 0 18px rgba(110, 150, 255, 0.22), inset 0 0 13px rgba(122, 161, 255, 0.12); backdrop-filter: blur(5px); font-size: 24px; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; }
+.touch-button:active, .touch-button.pressed { color: #fff; background: rgba(105, 139, 227, 0.7); box-shadow: 0 0 25px rgba(139, 177, 255, 0.58), inset 0 0 16px rgba(182, 203, 255, 0.25); transform: scale(0.94); }
+.touch-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .game-overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: linear-gradient(115deg, rgba(5, 9, 20, 0.66), rgba(7, 12, 28, 0.32) 54%, rgba(12, 9, 30, 0.57)); backdrop-filter: blur(4px); transition: opacity 180ms ease, visibility 180ms ease; }
 .game-overlay.hidden { visibility: hidden; opacity: 0; pointer-events: none; }
 .title-screen { position: relative; width: min(440px, 100%); max-height: 100%; overflow-y: auto; padding: clamp(20px, 4vh, 38px) clamp(22px, 5vw, 48px) 23px; border: 1px solid rgba(159, 188, 240, 0.27); border-radius: 13px; background: linear-gradient(145deg, rgba(12, 21, 44, 0.94), rgba(8, 13, 30, 0.92)); text-align: center; box-shadow: 0 0 0 1px rgba(128, 162, 230, 0.06), 0 0 36px rgba(82, 119, 231, 0.17), 0 24px 80px rgba(0, 0, 0, 0.5); }
@@ -289,6 +293,8 @@ body[data-theme="ember"] .title-logo span { color: #ffbf78; text-shadow: 0 0 20p
   .topbar-label { font-size: 8px; }
   .game-content { padding: 35px 0 28px; }
   .game-hud { height: 54px; padding: 0 13px; }
+  .touch-controls { display: flex; }
+  .touch-button { width: 50px; height: 50px; }
   .game-footer { min-height: 44px; padding: 0 10px; }
   .controls-hint { gap: 5px; font-size: 8px; }
   .key-group { gap: 2px; }
