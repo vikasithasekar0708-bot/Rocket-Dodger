@@ -107,7 +107,7 @@
     overlay.classList.remove('hidden');
   }
 
-  function createAsteroid(x, y, radius, speed, driftX) {
+  function createAsteroid(x, y, radius, velocityX, velocityY, type = 'falling', waveAmplitude = 0) {
     const points = Array.from({ length: 10 }, (_, index) => {
       const angle = (Math.PI * 2 * index) / 10;
       const variation = 0.74 + Math.random() * 0.42;
@@ -122,7 +122,11 @@
         radius: radius * (0.09 + Math.random() * 0.095),
       };
     });
-    const glowColor = Math.random() < 0.75 ? '255, 166, 105' : '142, 194, 255';
+    const glowColor = type === 'sweeper'
+      ? '116, 218, 255'
+      : type === 'weaving'
+        ? '194, 147, 255'
+        : Math.random() < 0.75 ? '255, 166, 105' : '142, 194, 255';
 
     asteroids.push({
       x,
@@ -131,33 +135,73 @@
       points,
       craters,
       rotation: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * (0.65 + 1.1 * (speed / 300)),
-      speed,
-      driftX,
+      spin: (Math.random() - 0.5) * (0.65 + 1.1 * (Math.hypot(velocityX, velocityY) / 300)),
+      velocityX,
+      velocityY,
+      speed: Math.hypot(velocityX, velocityY),
+      type,
+      age: 0,
+      originX: x,
+      waveAmplitude,
+      waveFrequency: 1.2 + Math.random() * 1.1,
+      wavePhase: Math.random() * Math.PI * 2,
       glowColor,
     });
   }
 
   function spawnAsteroid() {
     const radius = 12 + Math.random() * 27;
-    const x = radius + Math.random() * (WIDTH - radius * 2);
-    const difficultyBoost = Math.min(score * 0.16, 95);
+    const difficulty = Math.min(score / 1300, 1);
+    const difficultyBoost = Math.min(score * 0.1, 125);
+    const speedScale = 1 + difficulty * 0.48;
     const sizeFactor = radius < 17 ? 1.2 : radius > 30 ? 0.82 : 1;
-    const speed = (145 + Math.random() * 135 + difficultyBoost) * sizeFactor;
-    createAsteroid(x, -radius - Math.random() * 75, radius, speed, (Math.random() - 0.5) * 74);
+    const patternRoll = Math.random();
+    let pattern = 'falling';
+    if (score > 260 && patternRoll < 0.32 + difficulty * 0.08) pattern = 'diagonal';
+    else if (score > 520 && patternRoll < 0.58 + difficulty * 0.1) pattern = 'weaving';
+    else if (score > 850 && patternRoll < 0.72 + difficulty * 0.13) pattern = 'sweeper';
 
-    // Loose fragments enter at staggered points across the top of the flight path.
-    const fragmentCount = 1 + Math.floor(Math.random() * 3);
+    if (pattern === 'sweeper') {
+      const direction = Math.random() < 0.5 ? 1 : -1;
+      const horizontalSpeed = direction * (210 + Math.random() * 145 + difficultyBoost) * speedScale;
+      const verticalSpeed = (Math.random() - 0.5) * (35 + difficulty * 80);
+      const startX = direction > 0 ? -radius - 8 : WIDTH + radius + 8;
+      const startY = 55 + Math.random() * (HEIGHT - 110);
+      createAsteroid(startX, startY, radius, horizontalSpeed, verticalSpeed, pattern);
+    } else {
+      const x = radius + Math.random() * (WIDTH - radius * 2);
+      const y = -radius - Math.random() * 75;
+      const verticalSpeed = (145 + Math.random() * 135 + difficultyBoost) * sizeFactor * speedScale;
+      let horizontalSpeed = (Math.random() - 0.5) * 68;
+      let waveAmplitude = 0;
+
+      if (pattern === 'diagonal') {
+        horizontalSpeed += (Math.random() < 0.5 ? -1 : 1) * (105 + Math.random() * 105) * speedScale;
+      } else if (pattern === 'weaving') {
+        horizontalSpeed += (Math.random() - 0.5) * 48;
+        waveAmplitude = 38 + Math.random() * (45 + difficulty * 95);
+      }
+
+      createAsteroid(x, y, radius, horizontalSpeed, verticalSpeed, pattern, waveAmplitude);
+    }
+
+    // At higher scores, the same wave can contain more fragments and tighter spacing.
+    const fragmentCount = 1 + Math.floor(Math.random() * (2 + Math.floor(difficulty * 2)));
     for (let index = 0; index < fragmentCount; index += 1) {
       const fragmentRadius = 7 + Math.random() * 11;
       const fragmentX = fragmentRadius + Math.random() * (WIDTH - fragmentRadius * 2);
-      const fragmentSpeed = (170 + Math.random() * 165 + difficultyBoost) * 1.08;
+      const fragmentSpeed = (170 + Math.random() * 145 + difficultyBoost) * speedScale;
+      const fragmentPattern = difficulty > 0.35 && Math.random() < 0.42 ? 'diagonal' : 'falling';
+      const fragmentVelocityX = fragmentPattern === 'diagonal'
+        ? (Math.random() < 0.5 ? -1 : 1) * (85 + Math.random() * 115) * speedScale
+        : (Math.random() - 0.5) * 90;
       createAsteroid(
         fragmentX,
         -fragmentRadius - 20 - Math.random() * 125,
         fragmentRadius,
+        fragmentVelocityX,
         fragmentSpeed,
-        (Math.random() - 0.5) * 115,
+        fragmentPattern,
       );
     }
   }
@@ -212,8 +256,12 @@
     }
 
     for (const asteroid of asteroids) {
-      asteroid.x += asteroid.driftX * delta;
-      asteroid.y += asteroid.speed * delta;
+      asteroid.age += delta;
+      asteroid.x = asteroid.originX + asteroid.velocityX * asteroid.age;
+      if (asteroid.waveAmplitude) {
+        asteroid.x += asteroid.waveAmplitude * (Math.sin(asteroid.wavePhase + asteroid.age * asteroid.waveFrequency) - Math.sin(asteroid.wavePhase));
+      }
+      asteroid.y += asteroid.velocityY * delta;
       asteroid.rotation += asteroid.spin * delta;
       const dx = rocket.x - asteroid.x;
       const dy = rocket.y - asteroid.y;
@@ -396,6 +444,26 @@
 
   function drawAsteroids() {
     for (const asteroid of asteroids) {
+      if (asteroid.speed > 250) {
+        const trailLength = Math.min(asteroid.speed * 0.11, 58);
+        const tailX = asteroid.x - asteroid.velocityX * (trailLength / asteroid.speed);
+        const tailY = asteroid.y - asteroid.velocityY * (trailLength / asteroid.speed);
+        const trail = ctx.createLinearGradient(tailX, tailY, asteroid.x, asteroid.y);
+        trail.addColorStop(0, `rgba(${asteroid.glowColor}, 0)`);
+        trail.addColorStop(1, `rgba(${asteroid.glowColor}, 0.42)`);
+        ctx.save();
+        ctx.strokeStyle = trail;
+        ctx.lineWidth = Math.max(1.5, asteroid.radius * 0.2);
+        ctx.lineCap = 'round';
+        ctx.shadowColor = `rgba(${asteroid.glowColor}, 0.48)`;
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(asteroid.x, asteroid.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.translate(asteroid.x, asteroid.y);
       ctx.rotate(asteroid.rotation);
@@ -419,17 +487,6 @@
       bodyPath();
       ctx.fill();
       ctx.restore();
-
-      // Fast rocks leave a soft ember haze behind their direction of travel.
-      if (asteroid.speed > 250) {
-        const ember = ctx.createRadialGradient(0, -asteroid.radius * 0.9, 0, 0, -asteroid.radius * 0.9, asteroid.radius * 1.15);
-        ember.addColorStop(0, `rgba(${asteroid.glowColor}, 0.3)`);
-        ember.addColorStop(1, `rgba(${asteroid.glowColor}, 0)`);
-        ctx.fillStyle = ember;
-        ctx.beginPath();
-        ctx.ellipse(0, -asteroid.radius * 0.78, asteroid.radius * 0.5, asteroid.radius * 1.25, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
 
       const rockGradient = ctx.createRadialGradient(
         -asteroid.radius * 0.32,
