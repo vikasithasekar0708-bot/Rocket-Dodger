@@ -107,36 +107,58 @@
     overlay.classList.remove('hidden');
   }
 
-  function createAsteroid(x, y, radius, speed) {
-    const points = Array.from({ length: 9 }, (_, index) => {
-      const angle = (Math.PI * 2 * index) / 9;
-      const variation = 0.72 + Math.random() * 0.5;
+  function createAsteroid(x, y, radius, speed, driftX) {
+    const points = Array.from({ length: 10 }, (_, index) => {
+      const angle = (Math.PI * 2 * index) / 10;
+      const variation = 0.74 + Math.random() * 0.42;
       return { x: Math.cos(angle) * radius * variation, y: Math.sin(angle) * radius * variation };
     });
+    const craters = Array.from({ length: 2 + Math.floor(Math.random() * 3) }, () => {
+      const angle = Math.random() * Math.PI * 2;
+      const distance = radius * (0.12 + Math.random() * 0.42);
+      return {
+        x: Math.cos(angle) * distance,
+        y: Math.sin(angle) * distance,
+        radius: radius * (0.09 + Math.random() * 0.095),
+      };
+    });
+    const glowColor = Math.random() < 0.75 ? '255, 166, 105' : '142, 194, 255';
+
     asteroids.push({
       x,
-      y: Math.max(28, Math.min(HEIGHT - 28, y)),
+      y,
       radius,
       points,
+      craters,
       rotation: Math.random() * Math.PI * 2,
-      spin: (Math.random() - 0.5) * 1.8,
+      spin: (Math.random() - 0.5) * (0.65 + 1.1 * (speed / 300)),
       speed,
+      driftX,
+      glowColor,
     });
   }
 
   function spawnAsteroid() {
-    const radius = 17 + Math.random() * 25;
-    const x = WIDTH + radius;
-    const y = 35 + Math.random() * (HEIGHT - 70);
-    const speed = 185 + Math.min(score * 0.35, 145) + Math.random() * 65;
-    createAsteroid(x, y, radius, speed);
+    const radius = 12 + Math.random() * 27;
+    const x = radius + Math.random() * (WIDTH - radius * 2);
+    const difficultyBoost = Math.min(score * 0.16, 95);
+    const sizeFactor = radius < 17 ? 1.2 : radius > 30 ? 0.82 : 1;
+    const speed = (145 + Math.random() * 135 + difficultyBoost) * sizeFactor;
+    createAsteroid(x, -radius - Math.random() * 75, radius, speed, (Math.random() - 0.5) * 74);
 
-    // Each wave includes loose fragments, scattering more hazards across the flight path.
-    const fragmentCount = 2 + Math.floor(Math.random() * 3);
+    // Loose fragments enter at staggered points across the top of the flight path.
+    const fragmentCount = 1 + Math.floor(Math.random() * 3);
     for (let index = 0; index < fragmentCount; index += 1) {
-      const offsetX = 28 + Math.random() * 78;
-      const offsetY = (Math.random() - 0.5) * 145;
-      createAsteroid(x + offsetX, y + offsetY, 7 + Math.random() * 10, speed * (0.88 + Math.random() * 0.22));
+      const fragmentRadius = 7 + Math.random() * 11;
+      const fragmentX = fragmentRadius + Math.random() * (WIDTH - fragmentRadius * 2);
+      const fragmentSpeed = (170 + Math.random() * 165 + difficultyBoost) * 1.08;
+      createAsteroid(
+        fragmentX,
+        -fragmentRadius - 20 - Math.random() * 125,
+        fragmentRadius,
+        fragmentSpeed,
+        (Math.random() - 0.5) * 115,
+      );
     }
   }
 
@@ -190,7 +212,8 @@
     }
 
     for (const asteroid of asteroids) {
-      asteroid.x -= asteroid.speed * delta;
+      asteroid.x += asteroid.driftX * delta;
+      asteroid.y += asteroid.speed * delta;
       asteroid.rotation += asteroid.spin * delta;
       const dx = rocket.x - asteroid.x;
       const dy = rocket.y - asteroid.y;
@@ -199,7 +222,11 @@
         return;
       }
     }
-    asteroids = asteroids.filter((asteroid) => asteroid.x + asteroid.radius > -10);
+    asteroids = asteroids.filter((asteroid) =>
+      asteroid.y - asteroid.radius < HEIGHT + 10
+      && asteroid.x + asteroid.radius > -10
+      && asteroid.x - asteroid.radius < WIDTH + 10,
+    );
   }
 
   function drawBackground() {
@@ -372,19 +399,94 @@
       ctx.save();
       ctx.translate(asteroid.x, asteroid.y);
       ctx.rotate(asteroid.rotation);
-      ctx.beginPath();
-      asteroid.points.forEach((point, index) => {
-        if (index === 0) ctx.moveTo(point.x, point.y);
-        else ctx.lineTo(point.x, point.y);
+
+      const bodyPath = () => {
+        ctx.beginPath();
+        asteroid.points.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(point.x, point.y);
+          else ctx.lineTo(point.x, point.y);
+        });
+        ctx.closePath();
+      };
+
+      // Cast a soft shadow beneath each rock, then light its rim with a faint hot glow.
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+      ctx.shadowBlur = Math.max(5, asteroid.radius * 0.55);
+      ctx.shadowOffsetX = 3;
+      ctx.shadowOffsetY = 6;
+      ctx.fillStyle = 'rgba(4, 8, 18, 0.95)';
+      bodyPath();
+      ctx.fill();
+      ctx.restore();
+
+      // Fast rocks leave a soft ember haze behind their direction of travel.
+      if (asteroid.speed > 250) {
+        const ember = ctx.createRadialGradient(0, -asteroid.radius * 0.9, 0, 0, -asteroid.radius * 0.9, asteroid.radius * 1.15);
+        ember.addColorStop(0, `rgba(${asteroid.glowColor}, 0.3)`);
+        ember.addColorStop(1, `rgba(${asteroid.glowColor}, 0)`);
+        ctx.fillStyle = ember;
+        ctx.beginPath();
+        ctx.ellipse(0, -asteroid.radius * 0.78, asteroid.radius * 0.5, asteroid.radius * 1.25, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const rockGradient = ctx.createRadialGradient(
+        -asteroid.radius * 0.32,
+        -asteroid.radius * 0.38,
+        asteroid.radius * 0.06,
+        0,
+        0,
+        asteroid.radius * 1.18,
+      );
+      rockGradient.addColorStop(0, '#9ba6b8');
+      rockGradient.addColorStop(0.28, '#647186');
+      rockGradient.addColorStop(0.68, '#354258');
+      rockGradient.addColorStop(1, '#171f31');
+
+      ctx.shadowColor = `rgba(${asteroid.glowColor}, 0.62)`;
+      ctx.shadowBlur = 7 + Math.min(asteroid.speed * 0.025, 9);
+      ctx.fillStyle = rockGradient;
+      ctx.strokeStyle = `rgba(${asteroid.glowColor}, 0.78)`;
+      ctx.lineWidth = Math.max(1, asteroid.radius * 0.055);
+      bodyPath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
+
+      // Rocky ridges catch light while the recessed craters stay dark at their centers.
+      asteroid.craters.forEach((crater) => {
+        const craterGradient = ctx.createRadialGradient(
+          crater.x - crater.radius * 0.35,
+          crater.y - crater.radius * 0.4,
+          crater.radius * 0.08,
+          crater.x,
+          crater.y,
+          crater.radius,
+        );
+        craterGradient.addColorStop(0, 'rgba(12, 19, 32, 0.92)');
+        craterGradient.addColorStop(0.68, 'rgba(25, 34, 50, 0.88)');
+        craterGradient.addColorStop(0.84, 'rgba(123, 139, 158, 0.75)');
+        craterGradient.addColorStop(1, 'rgba(34, 44, 61, 0.4)');
+        ctx.fillStyle = craterGradient;
+        ctx.beginPath();
+        ctx.arc(crater.x, crater.y, crater.radius, 0, Math.PI * 2);
+        ctx.fill();
       });
-      ctx.closePath();
-      ctx.fillStyle = asteroid.radius < 14 ? '#526079' : '#29364c';
-      ctx.strokeStyle = asteroid.radius < 14 ? '#a0aec7' : '#8090a9';
-      ctx.lineWidth = 2;
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(8, 14, 29, 0.48)';
-      ctx.beginPath(); ctx.arc(-asteroid.radius * 0.2, -asteroid.radius * 0.12, asteroid.radius * 0.18, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(asteroid.radius * 0.27, asteroid.radius * 0.2, asteroid.radius * 0.1, 0, Math.PI * 2); ctx.fill();
+
+      // Small fissures add texture without obscuring the rock silhouette.
+      if (asteroid.radius > 18) {
+        ctx.strokeStyle = 'rgba(15, 23, 38, 0.58)';
+        ctx.lineWidth = Math.max(0.7, asteroid.radius * 0.025);
+        ctx.beginPath();
+        ctx.moveTo(-asteroid.radius * 0.62, asteroid.radius * 0.08);
+        ctx.lineTo(-asteroid.radius * 0.28, asteroid.radius * 0.02);
+        ctx.lineTo(-asteroid.radius * 0.12, asteroid.radius * 0.2);
+        ctx.lineTo(asteroid.radius * 0.12, asteroid.radius * 0.16);
+        ctx.stroke();
+      }
+
       ctx.restore();
     }
   }
