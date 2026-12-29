@@ -45,6 +45,11 @@
   let collectionRings = [];
   let scorePopups = [];
   let obstacleRows = [];
+  let crashParticles = [];
+  let crashElapsed = 0;
+  let crashDuration = 1.05;
+  let crashOrigin = { x: 0, y: 0 };
+  let crashColor = '130, 222, 255';
   let state = 'ready';
   let currentLevel = 1;
   let score = 0;
@@ -90,6 +95,8 @@
     collectionRings = [];
     scorePopups = [];
     obstacleRows = [];
+    crashParticles = [];
+    crashElapsed = 0;
     score = 0;
     collectedCount = 0;
     collectibleTimer = currentLevel === 1 ? 1.5 : 0.9;
@@ -122,7 +129,7 @@
   }
 
   function startGame() {
-    if (state === 'playing') return;
+    if (state === 'playing' || state === 'crashing') return;
     if (state === 'complete' && currentLevel === 1) currentLevel = 2;
     resetGame();
     state = 'playing';
@@ -133,7 +140,40 @@
     animationId = requestAnimationFrame(gameLoop);
   }
 
-  function endGame() {
+  function endGame(impactX = rocket.x, impactY = rocket.y, color = '130, 222, 255') {
+    if (state !== 'playing') return;
+    state = 'crashing';
+    keys.clear();
+    touchDirections.clear();
+    touchButtons.forEach((button) => button.classList.remove('pressed'));
+    statusElement.textContent = 'IMPACT';
+    statusIndicator.classList.remove('active');
+    crashElapsed = 0;
+    crashOrigin = { x: impactX, y: impactY };
+    crashColor = color;
+    crashParticles = [];
+
+    const explosionColors = ['#fff8d8', '#fff1a6', '#ffc56e', '#ff8b62', `rgba(${color}, 1)`];
+    for (let index = 0; index < 58; index += 1) {
+      const angle = (Math.PI * 2 * index) / 58 + (Math.random() - 0.5) * 0.38;
+      const speed = 75 + Math.random() * 275;
+      const life = 0.48 + Math.random() * 0.62;
+      crashParticles.push({
+        x: impactX,
+        y: impactY,
+        velocityX: Math.cos(angle) * speed,
+        velocityY: Math.sin(angle) * speed,
+        size: 1.8 + Math.random() * 4.8,
+        rotation: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 10,
+        life,
+        maxLife: life,
+        color: explosionColors[Math.floor(Math.random() * explosionColors.length)],
+      });
+    }
+  }
+
+  function finishGameOver() {
     state = 'over';
     statusElement.textContent = 'MISSION FAILED';
     statusIndicator.classList.remove('active');
@@ -153,6 +193,32 @@
     overlayHint.hidden = false;
     overlayHint.innerHTML = 'PRESS <kbd>ENTER</kbd> TO LAUNCH';
     overlay.classList.remove('hidden');
+  }
+
+  function updateCrashEffects(delta) {
+    crashElapsed += delta;
+    for (const particle of crashParticles) {
+      particle.life -= delta;
+      particle.x += particle.velocityX * delta;
+      particle.y += particle.velocityY * delta;
+      particle.velocityX *= Math.exp(-1.5 * delta);
+      particle.velocityY = particle.velocityY * Math.exp(-1.5 * delta) + 115 * delta;
+      particle.rotation += particle.spin * delta;
+    }
+    crashParticles = crashParticles.filter((particle) => particle.life > 0);
+    if (crashElapsed >= crashDuration) finishGameOver();
+  }
+
+  function rocketCollidesWithAsteroid(asteroid) {
+    const dx = asteroid.x - rocket.x;
+    const dy = asteroid.y - rocket.y;
+    const cosine = Math.cos(rocket.tilt);
+    const sine = Math.sin(rocket.tilt);
+    const localX = dx * cosine + dy * sine;
+    const localY = -dx * sine + dy * cosine;
+    const nearestX = Math.max(-26, Math.min(29, localX));
+    const nearestY = Math.max(-17, Math.min(17, localY));
+    return Math.hypot(localX - nearestX, localY - nearestY) <= asteroid.radius * 0.85;
   }
 
   function completeTrainingMission() {
@@ -468,6 +534,10 @@
       }
     }
 
+    if (state === 'crashing') {
+      updateCrashEffects(delta);
+      return;
+    }
     if (state !== 'playing') return;
 
     const directionX = Number(keys.has('ArrowRight') || keys.has('d') || touchDirections.has('right')) - Number(keys.has('ArrowLeft') || keys.has('a') || touchDirections.has('left'));
@@ -538,7 +608,7 @@
           const overlapsX = Math.abs(rocket.x - (blockX + blockWidth / 2)) < blockWidth / 2 + 25;
           const overlapsY = Math.abs(rocket.y - row.y) < row.height / 2 + 12;
           if (overlapsX && overlapsY) {
-            endGame();
+            endGame(rocket.x, rocket.y, '116, 218, 255');
             return;
           }
         }
@@ -554,10 +624,8 @@
       }
       asteroid.y += asteroid.velocityY * delta;
       asteroid.rotation += asteroid.spin * delta;
-      const dx = rocket.x - asteroid.x;
-      const dy = rocket.y - asteroid.y;
-      if (Math.hypot(dx, dy) < rocket.radius + asteroid.radius * 0.72) {
-        endGame();
+      if (rocketCollidesWithAsteroid(asteroid)) {
+        endGame(rocket.x, rocket.y, asteroid.glowColor);
         return;
       }
     }
@@ -599,6 +667,7 @@
     const pulse = 0.82 + Math.sin(time * 18) * 0.12 + Math.random() * 0.12;
     const thrusting = state === 'playing';
     ctx.save();
+    if (state === 'crashing') ctx.globalAlpha = Math.max(0, 1 - crashElapsed / 0.3);
     ctx.translate(ship.x, ship.y);
     ctx.rotate(ship.tilt);
 
@@ -635,7 +704,7 @@
         ctx.beginPath(); ctx.arc(sparkX, sparkY, 0.7 + Math.random() * 1.1, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
-    } else {
+    } else if (state !== 'crashing') {
       const idleFlame = ctx.createLinearGradient(-18, 0, -37, 0);
       idleFlame.addColorStop(0, 'rgba(160, 239, 255, 0.78)');
       idleFlame.addColorStop(1, 'rgba(110, 150, 255, 0)');
@@ -1019,6 +1088,79 @@
     }
   }
 
+  function drawCrashEffects() {
+    if (state !== 'crashing') return;
+    const progress = Math.min(crashElapsed / crashDuration, 1);
+
+    if (progress < 0.28) {
+      ctx.save();
+      ctx.globalAlpha = (1 - progress / 0.28) * 0.2;
+      ctx.fillStyle = '#d9faff';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.restore();
+    }
+
+    const fireballProgress = Math.min(progress / 0.42, 1);
+    const fireballRadius = 12 + fireballProgress * 58;
+    const fireballAlpha = Math.max(0, 1 - progress * 2.4);
+    if (fireballAlpha > 0) {
+      const fireball = ctx.createRadialGradient(
+        crashOrigin.x,
+        crashOrigin.y,
+        0,
+        crashOrigin.x,
+        crashOrigin.y,
+        fireballRadius,
+      );
+      fireball.addColorStop(0, `rgba(255, 255, 230, ${fireballAlpha})`);
+      fireball.addColorStop(0.2, `rgba(255, 211, 125, ${fireballAlpha * 0.92})`);
+      fireball.addColorStop(0.58, `rgba(255, 116, 82, ${fireballAlpha * 0.58})`);
+      fireball.addColorStop(1, `rgba(${crashColor}, 0)`);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = fireball;
+      ctx.beginPath();
+      ctx.arc(crashOrigin.x, crashOrigin.y, fireballRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.globalAlpha = 1 - progress;
+    ctx.strokeStyle = `rgba(${crashColor}, 0.95)`;
+    ctx.lineWidth = 4 * (1 - progress) + 0.5;
+    ctx.shadowColor = `rgba(${crashColor}, 0.85)`;
+    ctx.shadowBlur = 22;
+    ctx.beginPath(); ctx.arc(crashOrigin.x, crashOrigin.y, 10 + progress * 92, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    if (progress > 0.12) {
+      const secondaryProgress = Math.min((progress - 0.12) / 0.88, 1);
+      ctx.save();
+      ctx.globalAlpha = (1 - secondaryProgress) * 0.72;
+      ctx.strokeStyle = '#fff2c4';
+      ctx.lineWidth = 2.5 * (1 - secondaryProgress) + 0.5;
+      ctx.shadowColor = '#ffbd72';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(crashOrigin.x, crashOrigin.y, 6 + secondaryProgress * 68, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const particle of crashParticles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+      ctx.translate(particle.x, particle.y);
+      ctx.rotate(particle.rotation);
+      ctx.fillStyle = particle.color;
+      ctx.shadowColor = `rgba(${crashColor}, 0.9)`;
+      ctx.shadowBlur = 14;
+      ctx.fillRect(-particle.size / 2, -particle.size / 2, particle.size, particle.size * 1.8);
+      ctx.restore();
+    }
+  }
+
   function draw() {
     drawBackground();
     drawAsteroids();
@@ -1026,6 +1168,7 @@
     drawCollectibles();
     drawCollectionEffects();
     drawRocket();
+    drawCrashEffects();
   }
 
   function gameLoop(timestamp) {
@@ -1033,7 +1176,7 @@
     lastTime = timestamp;
     update(delta);
     draw();
-    if (state === 'playing') animationId = requestAnimationFrame(gameLoop);
+    if (state === 'playing' || state === 'crashing') animationId = requestAnimationFrame(gameLoop);
   }
 
   startButton.addEventListener('click', startGame);
@@ -1063,7 +1206,7 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(key)) event.preventDefault();
     keys.add(key);
     if (key === 'Enter' && state !== 'playing' && !instructionPanel.hidden) return;
-    if (key === 'Enter' && state !== 'playing') startGame();
+    if (key === 'Enter' && state !== 'playing' && state !== 'crashing') startGame();
   });
   window.addEventListener('keyup', (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
