@@ -46,7 +46,11 @@
             <span class="hud-label">DISTANCE</span>
             <span class="hud-value" id="score">00000</span>
           </div>
-          <div class="hud-center"><span class="hud-indicator"></span><span id="game-status">STANDBY</span></div>
+          <div class="hud-center">
+            <div class="hud-status"><span class="hud-indicator"></span><span id="game-status">LEVEL 01</span></div>
+            <span class="mission-clock" id="mission-clock">00:45</span>
+            <span class="mission-track" id="mission-track"><span id="mission-progress"></span></span>
+          </div>
           <div class="hud-item hud-right">
             <span class="hud-label">BEST RUN</span>
             <span class="hud-value" id="best-score">00000</span>
@@ -64,9 +68,9 @@
           <div class="game-overlay" id="game-overlay">
             <div class="title-screen" id="title-screen">
               <div class="title-emblem" aria-hidden="true"><span>✦</span><i></i></div>
-              <p class="overlay-kicker" id="overlay-kicker">DEEP SPACE SURVIVAL // 01</p>
+              <p class="overlay-kicker" id="overlay-kicker">LEVEL 01 // TRAINING FLIGHT</p>
               <h2 class="title-logo" id="overlay-title">ROCKET<br><span>DODGER</span></h2>
-              <p class="overlay-copy" id="overlay-copy">The asteroid belt is closing in.<br>How long can you stay in orbit?</p>
+              <p class="overlay-copy" id="overlay-copy">Practice steering and dodge simple asteroid waves for 45 seconds.</p>
               <div class="title-actions" id="title-actions">
                 <button class="launch-button" id="start-button" type="button"><span id="button-label">START GAME</span><span aria-hidden="true">↗</span></button>
                 <button class="secondary-button" id="instructions-button" type="button"><span>INSTRUCTIONS</span><span aria-hidden="true">⌄</span></button>
@@ -82,7 +86,7 @@
                 <p>Slip between the drifting space debris. One collision ends your run.</p>
                 <button class="back-button" id="back-button" type="button">← BACK TO LAUNCH</button>
               </div>
-              <p class="overlay-hint" id="overlay-hint">PRESS <kbd>ENTER</kbd> TO LAUNCH</p>
+              <p class="overlay-hint" id="overlay-hint">PRESS <kbd>ENTER</kbd> TO BEGIN TRAINING</p>
             </div>
           </div>
         </div>

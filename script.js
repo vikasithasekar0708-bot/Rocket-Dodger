@@ -10,6 +10,9 @@
   const bestScoreElement = document.querySelector('#best-score');
   const statusElement = document.querySelector('#game-status');
   const statusIndicator = document.querySelector('.hud-indicator');
+  const missionClock = document.querySelector('#mission-clock');
+  const missionTrack = document.querySelector('#mission-track');
+  const missionProgress = document.querySelector('#mission-progress');
   const overlayKicker = document.querySelector('#overlay-kicker');
   const overlayTitle = document.querySelector('#overlay-title');
   const overlayCopy = document.querySelector('#overlay-copy');
@@ -21,6 +24,7 @@
 
   const WIDTH = 960;
   const HEIGHT = 600;
+  const TRAINING_DURATION = 45;
   const keys = new Set();
   const touchDirections = new Set();
   const stars = Array.from({ length: 105 }, () => ({
@@ -34,9 +38,12 @@
   let rocket;
   let asteroids = [];
   let state = 'ready';
+  let currentLevel = 1;
   let score = 0;
   let bestScore = loadBestScore();
+  let missionTimeRemaining = TRAINING_DURATION;
   let spawnTimer = 0;
+  let trainingWave = 0;
   let lastTime = 0;
   let animationId = 0;
 
@@ -68,21 +75,41 @@
     rocket = { x: 150, y: HEIGHT - 58, radius: 17, speed: 420, tilt: 0, velocityX: 0, velocityY: 0 };
     asteroids = [];
     score = 0;
-    spawnTimer = 0;
+    missionTimeRemaining = TRAINING_DURATION;
+    trainingWave = 0;
+    spawnTimer = currentLevel === 1 ? 0.55 : 0;
     lastTime = 0;
     scoreElement.textContent = formatScore(0);
+    updateMissionHud();
   }
 
   function formatScore(value) {
     return String(Math.floor(value)).padStart(5, '0');
   }
 
+  function formatMissionTime(seconds) {
+    const remaining = Math.max(0, Math.ceil(seconds));
+    const minutes = Math.floor(remaining / 60);
+    const secondsPart = String(remaining % 60).padStart(2, '0');
+    return `${String(minutes).padStart(2, '0')}:${secondsPart}`;
+  }
+
+  function updateMissionHud() {
+    const isTraining = currentLevel === 1;
+    missionClock.textContent = isTraining ? formatMissionTime(missionTimeRemaining) : 'ENDLESS';
+    missionTrack.classList.toggle('endless', !isTraining);
+    missionProgress.style.width = isTraining
+      ? `${((TRAINING_DURATION - missionTimeRemaining) / TRAINING_DURATION) * 100}%`
+      : '100%';
+  }
+
   function startGame() {
     if (state === 'playing') return;
+    if (state === 'complete') currentLevel = 2;
     resetGame();
     state = 'playing';
     overlay.classList.add('hidden');
-    statusElement.textContent = 'IN FLIGHT';
+    statusElement.textContent = currentLevel === 1 ? 'TRAINING' : 'IN FLIGHT';
     statusIndicator.classList.add('active');
     cancelAnimationFrame(animationId);
     animationId = requestAnimationFrame(gameLoop);
@@ -90,20 +117,45 @@
 
   function endGame() {
     state = 'over';
-    statusElement.textContent = 'FLIGHT ENDED';
+    statusElement.textContent = 'MISSION FAILED';
     statusIndicator.classList.remove('active');
     if (score > bestScore) {
       bestScore = score;
       saveBestScore(bestScore);
       bestScoreElement.textContent = formatScore(bestScore);
     }
-    overlayKicker.textContent = 'FLIGHT COMPLETE';
-    overlayTitle.innerHTML = 'FLIGHT<br><span>ENDED</span>';
-    overlayCopy.textContent = `You traveled ${formatScore(score)} light-years. Think you can beat that?`;
-    buttonLabel.textContent = 'TRY AGAIN';
+    overlayKicker.textContent = `LEVEL 0${currentLevel} // MISSION FAILED`;
+    overlayTitle.innerHTML = 'MISSION<br><span>FAILED</span>';
+    overlayCopy.textContent = currentLevel === 1
+      ? `Training flight ended at ${formatMissionTime(missionTimeRemaining)}. Relaunch and practice your dodging.`
+      : `You traveled ${formatScore(score)} light-years. Ready to take another run?`;
+    buttonLabel.textContent = `RETRY LEVEL 0${currentLevel}`;
     titleActions.hidden = false;
     instructionPanel.hidden = true;
     overlayHint.hidden = false;
+    overlayHint.innerHTML = 'PRESS <kbd>ENTER</kbd> TO LAUNCH';
+    overlay.classList.remove('hidden');
+  }
+
+  function completeTrainingMission() {
+    state = 'complete';
+    statusElement.textContent = 'LEVEL CLEAR';
+    statusIndicator.classList.remove('active');
+    missionTimeRemaining = 0;
+    updateMissionHud();
+    if (score > bestScore) {
+      bestScore = score;
+      saveBestScore(bestScore);
+      bestScoreElement.textContent = formatScore(bestScore);
+    }
+    overlayKicker.textContent = '45 SECOND TRAINING // COMPLETE';
+    overlayTitle.innerHTML = 'LEVEL 01<br><span>CLEAR</span>';
+    overlayCopy.textContent = 'Training complete. You are cleared for faster, unpredictable meteor patterns.';
+    buttonLabel.textContent = 'CONTINUE TO LEVEL 02';
+    titleActions.hidden = false;
+    instructionPanel.hidden = true;
+    overlayHint.hidden = false;
+    overlayHint.innerHTML = 'PRESS <kbd>ENTER</kbd> TO CONTINUE';
     overlay.classList.remove('hidden');
   }
 
@@ -150,6 +202,11 @@
   }
 
   function spawnAsteroid() {
+    if (currentLevel === 1) {
+      spawnTrainingAsteroids();
+      return;
+    }
+
     const radius = 12 + Math.random() * 27;
     const difficulty = Math.min(score / 1300, 1);
     const difficultyBoost = Math.min(score * 0.1, 125);
@@ -206,6 +263,31 @@
     }
   }
 
+  function spawnTrainingAsteroids() {
+    const pattern = trainingWave % 4;
+    trainingWave += 1;
+
+    const radius = 14 + Math.random() * 8;
+    const x = 70 + Math.random() * (WIDTH - 140);
+    const y = -radius - Math.random() * 50;
+    const speed = 180 + Math.random() * 45;
+    createAsteroid(x, y, radius, (Math.random() - 0.5) * 26, speed, 'training');
+
+    if (pattern === 2) {
+      const partnerRadius = 13 + Math.random() * 6;
+      const partnerX = x < WIDTH / 2
+        ? Math.min(WIDTH - partnerRadius - 28, x + 170 + Math.random() * 55)
+        : Math.max(partnerRadius + 28, x - 170 - Math.random() * 55);
+      createAsteroid(partnerX, y - Math.random() * 22, partnerRadius, (Math.random() - 0.5) * 24, speed * 0.96, 'training');
+    } else if (pattern === 3) {
+      const staggerRadius = 12 + Math.random() * 5;
+      const staggerX = x < WIDTH / 2
+        ? WIDTH - 90 - Math.random() * 150
+        : 90 + Math.random() * 150;
+      createAsteroid(staggerX, y - 110 - Math.random() * 35, staggerRadius, (Math.random() - 0.5) * 30, speed * 1.04, 'training');
+    }
+  }
+
   function update(delta) {
     for (const star of stars) {
       star.x -= star.speed * delta;
@@ -249,10 +331,21 @@
     score += delta * 100;
     scoreElement.textContent = formatScore(score);
 
+    if (currentLevel === 1) {
+      missionTimeRemaining = Math.max(0, missionTimeRemaining - delta);
+      updateMissionHud();
+      if (missionTimeRemaining <= 0) {
+        completeTrainingMission();
+        return;
+      }
+    }
+
     spawnTimer -= delta;
     if (spawnTimer <= 0) {
       spawnAsteroid();
-      spawnTimer = Math.max(0.38, 1.05 - score / 6500) + Math.random() * 0.3;
+      spawnTimer = currentLevel === 1
+        ? 0.95 + Math.random() * 0.25
+        : Math.max(0.38, 1.05 - score / 6500) + Math.random() * 0.3;
     }
 
     for (const asteroid of asteroids) {
