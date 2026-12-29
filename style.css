@@ -168,6 +168,11 @@ button { font: inherit; }
 @keyframes star-twinkle { from { opacity: 0.25; } to { opacity: 0.75; } }
 @keyframes nebula-breathe { from { opacity: 0.13; transform: rotate(-24deg) scale(0.94); } to { opacity: 0.25; transform: rotate(-19deg) scale(1.06); } }
 @keyframes planet-float { from { translate: 0 -7px; } to { translate: 0 9px; } }
+@keyframes screen-appear { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes countdown-pop { 0% { opacity: 0; transform: scale(1.55); filter: blur(7px); } 38% { opacity: 1; transform: scale(0.92); filter: blur(0); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes countdown-go { 0% { opacity: 0; transform: scale(0.55); letter-spacing: 0.35em; } 45% { opacity: 1; transform: scale(1.18); } 100% { opacity: 1; transform: scale(1); letter-spacing: 0.08em; } }
+@keyframes impact-pulse { 0%, 100% { box-shadow: 0 0 15px rgba(255, 76, 105, 0.25), inset 0 0 10px rgba(255, 76, 105, 0.12); } 50% { box-shadow: 0 0 32px rgba(255, 76, 105, 0.7), inset 0 0 18px rgba(255, 76, 105, 0.3); } }
+@keyframes complete-orbit { 0%, 100% { transform: rotate(-4deg) scale(1); } 50% { transform: rotate(4deg) scale(1.08); } }
 
 .game-shell {
   width: min(1120px, calc(100% - 64px));
@@ -253,6 +258,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .restart-icon { font-size: 17px; }
 .pause-overlay { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(5, 9, 22, 0.58); backdrop-filter: blur(5px); }
 .pause-overlay[hidden] { display: none; }
+.pause-overlay:not([hidden]) .pause-card { animation: screen-appear 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .pause-card { width: min(340px, 100%); padding: 25px 28px 22px; border: 1px solid rgba(var(--theme-accent-rgb), 0.45); border-radius: 10px; background: linear-gradient(145deg, rgba(12, 22, 46, 0.96), rgba(8, 14, 31, 0.96)); text-align: center; box-shadow: 0 0 32px rgba(var(--theme-accent-rgb), 0.23), inset 0 0 28px rgba(var(--theme-accent-rgb), 0.1); }
 .pause-kicker { color: #91b5e5; font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: 0.18em; }
 .pause-card h2 { margin: 11px 0 8px; font-size: 25px; letter-spacing: -0.05em; }
@@ -265,8 +271,25 @@ canvas { display: block; width: 100%; height: 100%; }
 .touch-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .game-overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: linear-gradient(115deg, rgba(5, 9, 20, 0.66), rgba(7, 12, 28, 0.32) 54%, rgba(12, 9, 30, 0.57)); backdrop-filter: blur(4px); transition: opacity 180ms ease, visibility 180ms ease; }
 .game-overlay.hidden { visibility: hidden; opacity: 0; pointer-events: none; }
+.game-overlay:not(.hidden) .title-screen { animation: screen-appear 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.launch-countdown { position: absolute; z-index: 6; inset: 0; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at center, rgba(var(--theme-accent-rgb), 0.12), rgba(5, 9, 22, 0.78) 68%); backdrop-filter: blur(5px); }
+.launch-countdown[hidden] { display: none; }
+.countdown-panel { width: min(320px, 100%); min-height: 285px; padding: 27px 24px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid rgba(var(--theme-accent-rgb), 0.45); border-radius: 12px; background: linear-gradient(145deg, rgba(10, 18, 38, 0.94), rgba(var(--theme-accent-rgb), 0.11), rgba(7, 12, 28, 0.96)); box-shadow: 0 0 42px rgba(var(--theme-accent-rgb), 0.24), inset 0 0 26px rgba(var(--theme-accent-rgb), 0.09); animation: screen-appear 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.countdown-kicker, .countdown-level, .countdown-caption { font-family: 'DM Mono', monospace; text-align: center; }
+.countdown-kicker { color: var(--theme-accent); font-size: 8px; letter-spacing: 0.22em; }
+.countdown-level { margin-top: 10px; color: #aab8d2; font-size: 9px; letter-spacing: 0.13em; }
+.countdown-value { min-height: 132px; display: grid; place-items: center; color: var(--theme-accent-bright); font-family: 'DM Mono', monospace; font-size: clamp(92px, 17vw, 138px); font-weight: 500; line-height: 1; letter-spacing: 0.04em; text-shadow: 0 0 18px rgba(var(--theme-accent-rgb), 0.72), 0 0 52px rgba(var(--theme-accent-rgb), 0.42); }
+.countdown-value.countdown-pop { animation: countdown-pop 720ms cubic-bezier(0.16, 0.84, 0.3, 1) both; }
+.countdown-value.countdown-launch { color: #e9fff7; text-shadow: 0 0 22px rgba(89, 255, 190, 0.85), 0 0 65px rgba(61, 245, 180, 0.55); animation: countdown-go 600ms cubic-bezier(0.16, 0.84, 0.3, 1) both; }
+.countdown-caption { color: #a4aec8; font-size: 8px; letter-spacing: 0.2em; }
 .title-screen { position: relative; width: min(440px, 100%); max-height: 100%; overflow-y: auto; padding: clamp(20px, 4vh, 38px) clamp(22px, 5vw, 48px) 23px; border: 1px solid rgba(var(--theme-accent-rgb), 0.32); border-radius: 13px; background: linear-gradient(145deg, rgba(12, 21, 44, 0.94), rgba(var(--theme-accent-rgb), 0.08) 52%, rgba(8, 13, 30, 0.92)); text-align: center; box-shadow: 0 0 0 1px rgba(var(--theme-accent-rgb), 0.08), 0 0 36px rgba(var(--theme-accent-rgb), 0.19), 0 24px 80px rgba(0, 0, 0, 0.5); }
 .title-screen::before { position: absolute; top: -1px; left: 18%; width: 64%; height: 1px; content: ''; background: linear-gradient(90deg, transparent, var(--theme-accent), var(--theme-secondary), transparent); box-shadow: 0 0 12px var(--theme-accent); }
+.title-screen.is-game-over .title-emblem { border-color: rgba(255, 93, 120, 0.8); color: #ffe4e9; animation: impact-pulse 1.8s ease-in-out infinite; }
+.title-screen.is-game-over .title-logo span { color: #ff8296; text-shadow: 0 0 22px rgba(255, 76, 105, 0.75); }
+.title-screen.is-game-over::before { background: linear-gradient(90deg, transparent, #ff637c, #ffb078, transparent); box-shadow: 0 0 14px #ff637c; }
+.title-screen.is-level-complete .title-emblem { border-color: rgba(91, 246, 187, 0.78); color: #e7fff5; animation: complete-orbit 3.2s ease-in-out infinite; }
+.title-screen.is-level-complete .title-logo span { color: #9affd5; text-shadow: 0 0 24px rgba(70, 255, 187, 0.72); }
+.title-screen.is-level-complete::before { background: linear-gradient(90deg, transparent, #54f0b5, #8eeeff, transparent); box-shadow: 0 0 14px #54f0b5; }
 .title-actions[hidden] { display: none; }
 .title-emblem { position: relative; width: 42px; height: 42px; margin: 0 auto 13px; display: grid; place-items: center; border: 1px solid rgba(var(--theme-accent-rgb), 0.62); border-radius: 50%; color: var(--theme-accent-bright); background: radial-gradient(circle, rgba(var(--theme-accent-rgb), 0.38), rgba(var(--theme-accent-rgb), 0.06) 68%); box-shadow: 0 0 22px rgba(var(--theme-accent-rgb), 0.48), inset 0 0 14px rgba(var(--theme-accent-rgb), 0.22); }
 .title-emblem span { font-size: 19px; text-shadow: 0 0 12px #d5e0ff; }
@@ -418,5 +441,5 @@ body[data-theme="green"] .nebula-blue { background: radial-gradient(ellipse, rgb
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
-  .starfield, .nebula, .planet, .space-spark { animation: none !important; }
+  .starfield, .nebula, .planet, .space-spark, .game-overlay:not(.hidden) .title-screen, .pause-overlay:not([hidden]) .pause-card, .countdown-panel, .countdown-value, .title-screen.is-game-over .title-emblem, .title-screen.is-level-complete .title-emblem { animation: none !important; }
 }

@@ -4,6 +4,11 @@
   const canvas = document.querySelector('#game-canvas');
   const ctx = canvas.getContext('2d');
   const overlay = document.querySelector('#game-overlay');
+  const titleScreen = document.querySelector('#title-screen');
+  const countdownOverlay = document.querySelector('#launch-countdown');
+  const countdownValue = document.querySelector('#countdown-value');
+  const countdownCaption = document.querySelector('.countdown-caption');
+  const countdownLevel = document.querySelector('#countdown-level');
   const startButton = document.querySelector('#start-button');
   const buttonLabel = document.querySelector('#button-label');
   const scoreElement = document.querySelector('#score');
@@ -76,6 +81,7 @@
   let platformTimer = 0;
   let lastTime = 0;
   let animationId = 0;
+  let countdownTimer = 0;
   let themeCanvasColors = {
     start: '#080d1b',
     end: '#101a32',
@@ -407,7 +413,8 @@
   }
 
   function launchLevel() {
-    resetGame();
+    countdownOverlay.hidden = true;
+    countdownTimer = 0;
     state = 'playing';
     overlay.classList.add('hidden');
     gameLevelElement.textContent = currentLevel === 1 ? 'LEVEL 01 · TRAINING' : 'LEVEL 02 · ADVANCED';
@@ -420,10 +427,62 @@
     animationId = requestAnimationFrame(gameLoop);
   }
 
+  function setTitleScreenMode(mode = '') {
+    titleScreen.classList.remove('is-game-over', 'is-level-complete');
+    if (mode) titleScreen.classList.add(mode);
+  }
+
+  function beginCountdown() {
+    window.clearTimeout(countdownTimer);
+    cancelAnimationFrame(animationId);
+    stopMusic();
+    setThrusterActive(false);
+    keys.clear();
+    touchDirections.clear();
+    touchButtons.forEach((button) => button.classList.remove('pressed'));
+    resetGame();
+    setTitleScreenMode();
+    state = 'countdown';
+    statusElement.textContent = 'COUNTDOWN';
+    statusIndicator.classList.remove('active', 'paused');
+    gameLevelElement.textContent = currentLevel === 1 ? 'LEVEL 01 · TRAINING' : 'LEVEL 02 · ADVANCED';
+    countdownLevel.textContent = gameLevelElement.textContent;
+    countdownCaption.textContent = 'PREPARE FOR LAUNCH';
+    overlay.classList.add('hidden');
+    pauseOverlay.hidden = true;
+    countdownOverlay.hidden = false;
+    updateActionControls();
+    draw();
+
+    let step = 0;
+    const showCountdownStep = () => {
+      if (state !== 'countdown') return;
+      const launching = step === 3;
+      countdownValue.textContent = launching ? 'GO!' : String(3 - step);
+      countdownCaption.textContent = launching ? 'IGNITION' : 'PREPARE FOR LAUNCH';
+      countdownValue.classList.remove('countdown-pop', 'countdown-launch');
+      void countdownValue.offsetWidth;
+      countdownValue.classList.add(launching ? 'countdown-launch' : 'countdown-pop');
+
+      if (launching) {
+        statusElement.textContent = 'LAUNCHING';
+        countdownTimer = window.setTimeout(launchLevel, 620);
+        return;
+      }
+
+      countdownTimer = window.setTimeout(() => {
+        step += 1;
+        showCountdownStep();
+      }, 800);
+    };
+
+    showCountdownStep();
+  }
+
   function startGame() {
-    if (state === 'playing' || state === 'paused' || state === 'crashing') return;
+    if (state === 'playing' || state === 'paused' || state === 'crashing' || state === 'countdown') return;
     if (state === 'complete' && currentLevel === 1) currentLevel = 2;
-    launchLevel();
+    beginCountdown();
   }
 
   function restartGame() {
@@ -432,7 +491,7 @@
     keys.clear();
     touchDirections.clear();
     touchButtons.forEach((button) => button.classList.remove('pressed'));
-    launchLevel();
+    beginCountdown();
   }
 
   function togglePause() {
@@ -503,11 +562,12 @@
   function finishGameOver() {
     state = 'over';
     stopMusic();
+    setTitleScreenMode('is-game-over');
     statusElement.textContent = 'MISSION FAILED';
     statusIndicator.classList.remove('active');
     updateScoreDisplay(true);
-    overlayKicker.textContent = `LEVEL 0${currentLevel} // MISSION FAILED`;
-    overlayTitle.innerHTML = 'MISSION<br><span>FAILED</span>';
+    overlayKicker.textContent = `LEVEL 0${currentLevel} // GAME OVER`;
+    overlayTitle.innerHTML = 'GAME<br><span>OVER</span>';
     overlayCopy.textContent = currentLevel === 1
       ? `Training flight ended at ${formatMissionTime(missionTimeRemaining)}. Relaunch and practice your dodging.`
       : `You traveled ${formatScore(score)} light-years. Ready to take another run?`;
@@ -550,6 +610,7 @@
   function completeTrainingMission() {
     state = 'complete';
     stopMusic();
+    setTitleScreenMode('is-level-complete');
     statusElement.textContent = 'LEVEL CLEAR';
     statusIndicator.classList.remove('active');
     missionTimeRemaining = 0;
@@ -570,6 +631,7 @@
   function completeAdvancedMission() {
     state = 'complete';
     stopMusic();
+    setTitleScreenMode('is-level-complete');
     statusElement.textContent = 'LEVEL CLEAR';
     statusIndicator.classList.remove('active');
     missionTimeRemaining = 0;
@@ -1616,6 +1678,7 @@
       if (key === 'Enter') togglePause();
       return;
     }
+    if (state === 'countdown') return;
     keys.add(key);
     if (key === 'Enter' && state !== 'playing' && !instructionPanel.hidden) return;
     if (key === 'Enter' && state !== 'playing' && state !== 'crashing') startGame();
