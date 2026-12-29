@@ -13,15 +13,157 @@
 * { box-sizing: border-box; }
 
 body {
+  position: relative;
+  isolation: isolate;
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background:
-    radial-gradient(ellipse at 50% 40%, rgba(32, 54, 105, 0.2), transparent 54%),
-    #070b18;
+  overflow-x: hidden;
+  background: #070b18;
 }
 
 button { font: inherit; }
+
+.space-backdrop {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 43%, rgba(32, 54, 105, 0.22), transparent 49%),
+    radial-gradient(ellipse at 88% 82%, rgba(34, 28, 91, 0.2), transparent 37%),
+    #070b18;
+}
+
+.game-shell { position: relative; z-index: 1; }
+
+.starfield {
+  position: absolute;
+  inset: -20%;
+  background-repeat: repeat;
+  will-change: background-position;
+}
+
+.starfield-far {
+  opacity: 0.48;
+  background-image:
+    radial-gradient(1px 1px at 22px 34px, #d6e5ff 99%, transparent),
+    radial-gradient(1px 1px at 87px 112px, #a9bbff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 149px 63px, #fff 99%, transparent),
+    radial-gradient(1px 1px at 198px 174px, #c0d0ff 99%, transparent);
+  background-size: 230px 210px;
+  animation: drift-stars 90s linear infinite;
+}
+
+.starfield-near {
+  opacity: 0.42;
+  background-image:
+    radial-gradient(1.5px 1.5px at 48px 83px, #fff 99%, transparent),
+    radial-gradient(2px 2px at 173px 29px, #b8d7ff 99%, transparent),
+    radial-gradient(1px 1px at 112px 188px, #fff 99%, transparent);
+  background-size: 290px 240px;
+  animation: drift-stars 55s linear infinite reverse, star-twinkle 4s ease-in-out infinite alternate;
+}
+
+.nebula {
+  position: absolute;
+  width: clamp(240px, 42vw, 650px);
+  aspect-ratio: 1.55;
+  border-radius: 50%;
+  filter: blur(clamp(45px, 8vw, 110px));
+  opacity: 0.2;
+  transform: rotate(-24deg);
+  animation: nebula-breathe 12s ease-in-out infinite alternate;
+}
+
+.nebula-violet { top: -25%; left: -13%; background: radial-gradient(ellipse, rgba(103, 70, 214, 0.75), rgba(61, 59, 157, 0.23) 42%, transparent 72%); }
+.nebula-blue { right: -17%; bottom: -34%; background: radial-gradient(ellipse, rgba(35, 155, 204, 0.56), rgba(57, 78, 177, 0.2) 45%, transparent 72%); animation-delay: -6s; }
+
+.distant-galaxy {
+  position: absolute;
+  top: 16%;
+  right: 7%;
+  width: clamp(110px, 15vw, 210px);
+  aspect-ratio: 1.5;
+  border-radius: 50%;
+  opacity: 0.38;
+  transform: rotate(-28deg);
+  background: radial-gradient(ellipse, rgba(231, 210, 255, 0.75) 0%, rgba(161, 130, 255, 0.38) 9%, rgba(94, 91, 201, 0.2) 28%, transparent 67%);
+  box-shadow: 0 0 38px rgba(147, 112, 255, 0.16);
+}
+
+.distant-galaxy::before, .distant-galaxy::after {
+  position: absolute;
+  content: '';
+  inset: 22% -15%;
+  border: 1px solid rgba(185, 157, 255, 0.28);
+  border-radius: 50%;
+  transform: rotate(12deg);
+}
+
+.distant-galaxy::after { inset: 34% -24%; border-color: rgba(159, 174, 255, 0.17); transform: rotate(-12deg); }
+
+.planet {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  animation: planet-float 9s ease-in-out infinite alternate;
+}
+
+.planet-orchid {
+  right: max(-80px, calc((100vw - 1450px) / 2));
+  bottom: 13%;
+  width: clamp(92px, 11vw, 158px);
+  aspect-ratio: 1;
+  opacity: 0.8;
+  background:
+    radial-gradient(ellipse at 32% 28%, rgba(246, 221, 255, 0.9), transparent 8%),
+    radial-gradient(ellipse at 35% 31%, #d8a9ff 0%, #a374e7 17%, #6245b1 43%, #242754 73%, #151b39 100%);
+  box-shadow: inset -18px -8px 27px rgba(4, 8, 24, 0.76), 0 0 54px rgba(151, 92, 255, 0.25), 0 0 105px rgba(101, 69, 201, 0.1);
+}
+
+.planet-orchid::after {
+  position: absolute;
+  inset: 8% 2%;
+  content: '';
+  border-radius: 50%;
+  background: repeating-linear-gradient(169deg, transparent 0 13%, rgba(238, 199, 255, 0.12) 14% 16%, transparent 17% 27%);
+  mask-image: radial-gradient(ellipse, #000 42%, transparent 72%);
+}
+
+.planet-ring {
+  position: absolute;
+  inset: 26% -35%;
+  border: 1px solid rgba(214, 185, 255, 0.43);
+  border-radius: 50%;
+  transform: rotate(-22deg);
+  box-shadow: 0 0 10px rgba(178, 134, 255, 0.16);
+}
+
+.planet-ice {
+  top: 19%;
+  left: 8%;
+  width: clamp(28px, 3.2vw, 46px);
+  aspect-ratio: 1;
+  opacity: 0.72;
+  background: radial-gradient(circle at 30% 27%, #e8fbff, #78c9e8 23%, #3b5f9b 59%, #15213f 100%);
+  box-shadow: inset -7px -4px 12px rgba(4, 9, 29, 0.75), 0 0 28px rgba(91, 193, 237, 0.32);
+  animation-delay: -4s;
+}
+
+.space-spark { position: absolute; color: rgba(203, 221, 255, 0.65); text-shadow: 0 0 12px rgba(150, 185, 255, 0.75); animation: star-twinkle 3s ease-in-out infinite alternate; }
+.spark-one { top: 34%; left: 17%; font-size: 15px; }
+.spark-two { right: 19%; bottom: 26%; font-size: 22px; animation-delay: -1.5s; }
+
+@keyframes drift-stars {
+  from { background-position: 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: -230px 210px, -230px 210px, -230px 210px, -230px 210px; }
+}
+
+@keyframes star-twinkle { from { opacity: 0.25; } to { opacity: 0.75; } }
+@keyframes nebula-breathe { from { opacity: 0.13; transform: rotate(-24deg) scale(0.94); } to { opacity: 0.25; transform: rotate(-19deg) scale(1.06); } }
+@keyframes planet-float { from { translate: 0 -7px; } to { translate: 0 9px; } }
 
 .game-shell {
   width: min(1120px, calc(100% - 64px));
@@ -103,6 +245,10 @@ kbd { min-width: 19px; min-height: 20px; padding: 2px 5px; display: inline-grid;
 
 @media (max-width: 600px) {
   .game-shell { width: calc(100% - 32px); }
+  .distant-galaxy { top: 10%; right: -25px; opacity: 0.25; }
+  .planet-orchid { right: -58px; bottom: 8%; opacity: 0.42; }
+  .planet-ice { top: 13%; left: 4%; }
+  .nebula { opacity: 0.13; }
   .topbar { min-height: 62px; }
   .topbar-label { font-size: 8px; }
   .game-content { padding: 35px 0 28px; }
@@ -118,4 +264,5 @@ kbd { min-width: 19px; min-height: 20px; padding: 2px 5px; display: inline-grid;
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+  .starfield, .nebula, .planet, .space-spark { animation: none !important; }
 }
