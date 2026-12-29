@@ -247,8 +247,8 @@ h1 span { color: var(--lime); }
 .hud-indicator { width: 6px; height: 6px; background: #626b81; box-shadow: none; }
 .hud-indicator.active { background: var(--theme-accent); box-shadow: 0 0 10px rgba(var(--theme-accent-rgb), 0.85); }
 .hud-indicator.paused { background: #ffc96e; box-shadow: 0 0 10px rgba(255, 201, 110, 0.7); }
-.canvas-wrap { position: relative; overflow: hidden; width: 100%; aspect-ratio: 8 / 5; background: #080e1d; }
-canvas { display: block; width: 100%; height: 100%; }
+.canvas-wrap { position: relative; overflow: hidden; width: 100%; aspect-ratio: 8 / 5; background: #080e1d; touch-action: none; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .hud-actions { display: flex; gap: 6px; }
 .hud-action { min-height: 30px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid rgba(141, 171, 230, 0.23); border-radius: 5px; color: #aebfe0; background: linear-gradient(145deg, rgba(74, 103, 158, 0.2), rgba(19, 31, 57, 0.65)); box-shadow: inset 0 0 12px rgba(115, 160, 255, 0.04); font-family: 'DM Mono', monospace; font-size: 7px; letter-spacing: 0.08em; cursor: pointer; transition: color 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease; }
 .hud-action:hover:not(:disabled) { color: #fff; border-color: rgba(var(--theme-accent-rgb), 0.8); background: rgba(var(--theme-accent-rgb), 0.2); box-shadow: 0 0 14px rgba(var(--theme-accent-rgb), 0.3); }
@@ -265,8 +265,8 @@ canvas { display: block; width: 100%; height: 100%; }
 .pause-card h2 span { color: var(--theme-accent-bright); text-shadow: 0 0 16px rgba(var(--theme-accent-rgb), 0.6); }
 .pause-card p { margin: 0 0 17px; color: #9aa8c3; font-size: 11px; }
 .pause-resume-button { min-height: 38px; }
-.touch-controls { position: absolute; z-index: 2; right: 14px; bottom: 14px; left: 14px; display: none; justify-content: space-between; pointer-events: none; }
-.touch-button { width: 56px; height: 56px; display: grid; place-items: center; border: 1px solid rgba(var(--theme-accent-rgb), 0.55); border-radius: 50%; color: #e8f4ff; background: rgba(var(--theme-accent-rgb), 0.16); box-shadow: 0 0 18px rgba(var(--theme-accent-rgb), 0.28), inset 0 0 13px rgba(var(--theme-accent-rgb), 0.18); backdrop-filter: blur(5px); font-size: 24px; touch-action: none; user-select: none; -webkit-user-select: none; pointer-events: auto; }
+.touch-controls { position: absolute; z-index: 2; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left)); display: none; justify-content: space-between; align-items: center; pointer-events: none; }
+.touch-button { width: 58px; height: 58px; display: grid; place-items: center; border: 1px solid rgba(var(--theme-accent-rgb), 0.55); border-radius: 50%; color: #e8f4ff; background: rgba(var(--theme-accent-rgb), 0.18); box-shadow: 0 0 18px rgba(var(--theme-accent-rgb), 0.28), inset 0 0 13px rgba(var(--theme-accent-rgb), 0.18); backdrop-filter: blur(5px); font-size: 24px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; pointer-events: auto; transition: transform 0.12s ease, background-color 0.12s ease; }
 .touch-button:active, .touch-button.pressed { color: #fff; background: rgba(var(--theme-accent-rgb), 0.5); box-shadow: 0 0 25px rgba(var(--theme-accent-rgb), 0.68), inset 0 0 16px rgba(var(--theme-accent-rgb), 0.3); transform: scale(0.94); }
 .touch-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .game-overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: linear-gradient(115deg, rgba(5, 9, 20, 0.66), rgba(7, 12, 28, 0.32) 54%, rgba(12, 9, 30, 0.57)); backdrop-filter: blur(4px); transition: opacity 180ms ease, visibility 180ms ease; }
@@ -393,8 +393,21 @@ body[data-theme="green"] .space-backdrop { background: radial-gradient(ellipse a
 body[data-theme="green"] .nebula-violet { background: radial-gradient(ellipse, rgba(45, 217, 139, 0.7), rgba(39, 130, 113, 0.22) 42%, transparent 72%); }
 body[data-theme="green"] .nebula-blue { background: radial-gradient(ellipse, rgba(43, 196, 205, 0.56), rgba(34, 114, 114, 0.2) 45%, transparent 72%); }
 
+@media (hover: none) and (pointer: coarse) {
+  .touch-controls { display: flex; }
+}
+
+@media (max-width: 900px) {
+  .game-shell { width: calc(100% - 28px); }
+  .game-content { padding: 26px 0 22px; }
+  .game-hud { padding: 8px 12px; gap: 10px; }
+  .touch-controls { display: flex; }
+  .touch-button { width: 56px; height: 56px; }
+}
+
 @media (max-width: 600px) {
-  .game-shell { width: calc(100% - 32px); }
+  html, body { overscroll-behavior: none; }
+  .game-shell { width: calc(100% - 16px); }
   .distant-galaxy { top: 10%; right: -25px; opacity: 0.25; }
   .planet-orchid { right: -58px; bottom: 8%; opacity: 0.42; }
   .planet-ice { top: 13%; left: 4%; }
