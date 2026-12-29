@@ -43,7 +43,7 @@
       <section class="game-frame" aria-label="Rocket Dodger game">
         <div class="game-hud" aria-live="polite">
           <div class="hud-item">
-            <span class="hud-label">DISTANCE</span>
+            <div class="hud-label-row"><span class="hud-label">SCORE</span><span class="pickup-total" id="pickup-total">✦ 0</span></div>
             <span class="hud-value" id="score">00000</span>
           </div>
           <div class="hud-center">
@@ -84,6 +84,7 @@
               <div class="instruction-panel" id="instruction-panel" hidden>
                 <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or</span> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> <span>to steer</span></p>
                 <p>Slip between the drifting space debris. One collision ends your run.</p>
+                <p>Collect glowing stars, gems, coins, and tiny planets for <strong>+5 points</strong> each.</p>
                 <button class="back-button" id="back-button" type="button">← BACK TO LAUNCH</button>
               </div>
               <p class="overlay-hint" id="overlay-hint">PRESS <kbd>ENTER</kbd> TO BEGIN TRAINING</p>

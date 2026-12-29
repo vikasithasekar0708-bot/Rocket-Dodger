@@ -8,6 +8,7 @@
   const buttonLabel = document.querySelector('#button-label');
   const scoreElement = document.querySelector('#score');
   const bestScoreElement = document.querySelector('#best-score');
+  const pickupTotalElement = document.querySelector('#pickup-total');
   const statusElement = document.querySelector('#game-status');
   const statusIndicator = document.querySelector('.hud-indicator');
   const missionClock = document.querySelector('#mission-clock');
@@ -39,6 +40,10 @@
 
   let rocket;
   let asteroids = [];
+  let collectibles = [];
+  let collectionParticles = [];
+  let collectionRings = [];
+  let scorePopups = [];
   let obstacleRows = [];
   let state = 'ready';
   let currentLevel = 1;
@@ -46,6 +51,8 @@
   let bestScore = loadBestScore();
   let missionTimeRemaining = TRAINING_DURATION;
   let spawnTimer = 0;
+  let collectibleTimer = 0;
+  let collectedCount = 0;
   let trainingWave = 0;
   let platformTimer = 0;
   let lastTime = 0;
@@ -78,14 +85,21 @@
   function resetGame() {
     rocket = { x: 150, y: HEIGHT - 58, radius: 17, speed: 420, tilt: 0, velocityX: 0, velocityY: 0 };
     asteroids = [];
+    collectibles = [];
+    collectionParticles = [];
+    collectionRings = [];
+    scorePopups = [];
     obstacleRows = [];
     score = 0;
+    collectedCount = 0;
+    collectibleTimer = currentLevel === 1 ? 1.5 : 0.9;
     missionTimeRemaining = currentLevel === 1 ? TRAINING_DURATION : ADVANCED_DURATION;
     trainingWave = 0;
     spawnTimer = currentLevel === 1 ? 0.55 : 0.4;
     platformTimer = currentLevel === 2 ? 3.5 : 0;
     lastTime = 0;
     scoreElement.textContent = formatScore(0);
+    pickupTotalElement.textContent = '✦ 0';
     updateMissionHud();
   }
 
@@ -314,6 +328,116 @@
     }
   }
 
+  function spawnCollectibleWave() {
+    const kinds = ['star', 'gem', 'diamond', 'coin', 'planet'];
+    const colors = {
+      star: '#fff18a',
+      gem: '#6fffc1',
+      diamond: '#75eaff',
+      coin: '#ffc95e',
+      planet: '#d3a0ff',
+    };
+    const count = currentLevel === 1
+      ? 1 + Number(Math.random() < 0.3)
+      : 2 + Math.floor(Math.random() * 2);
+
+    for (let index = 0; index < count; index += 1) {
+      const kind = kinds[Math.floor(Math.random() * kinds.length)];
+      const radius = kind === 'planet' ? 16 : 12 + Math.random() * 3;
+      let x = 70 + Math.random() * (WIDTH - 140);
+      const y = 90 + Math.random() * (HEIGHT - 180);
+      if (rocket && Math.hypot(x - rocket.x, y - rocket.y) < 135) {
+        x = Math.max(70, Math.min(WIDTH - 70, x + (x < WIDTH / 2 ? 240 : -240)));
+      }
+
+      collectibles.push({
+        kind,
+        color: colors[kind],
+        value: 5,
+        x,
+        y,
+        originX: x,
+        originY: y,
+        radius,
+        age: 0,
+        life: currentLevel === 1 ? 11 : 9,
+        phase: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 2,
+        drift: 7 + Math.random() * 12,
+      });
+    }
+  }
+
+  function burstCollectionParticles(collectible) {
+    const particleCount = 22;
+    for (let index = 0; index < particleCount; index += 1) {
+      const angle = (Math.PI * 2 * index) / particleCount + (Math.random() - 0.5) * 0.35;
+      const speed = 55 + Math.random() * 155;
+      const life = 0.35 + Math.random() * 0.45;
+      collectionParticles.push({
+        x: collectible.x,
+        y: collectible.y,
+        velocityX: Math.cos(angle) * speed,
+        velocityY: Math.sin(angle) * speed,
+        size: 1.4 + Math.random() * 2.8,
+        color: index % 4 === 0 ? '#ffffff' : collectible.color,
+        life,
+        maxLife: life,
+      });
+    }
+
+    collectionRings.push({ x: collectible.x, y: collectible.y, color: collectible.color, life: 0.42, maxLife: 0.42 });
+    scorePopups.push({ x: collectible.x, y: collectible.y - 8, life: 0.85, maxLife: 0.85 });
+  }
+
+  function updateCollectibles(delta) {
+    collectibleTimer -= delta;
+    if (collectibleTimer <= 0) {
+      spawnCollectibleWave();
+      collectibleTimer = currentLevel === 1
+        ? 2.7 + Math.random() * 0.9
+        : Math.max(1.15, 1.8 - score / 18000) + Math.random() * 0.45;
+    }
+
+    const remaining = [];
+    for (const collectible of collectibles) {
+      collectible.age += delta;
+      collectible.life -= delta;
+      collectible.x = collectible.originX + Math.sin(collectible.phase + collectible.age * 1.15) * collectible.drift;
+      collectible.y = collectible.originY + Math.sin(collectible.phase + collectible.age * 1.8) * 10;
+      collectible.rotation += collectible.spin * delta;
+
+      if (Math.hypot(rocket.x - collectible.x, rocket.y - collectible.y) < rocket.radius + collectible.radius + 6) {
+        score += collectible.value;
+        collectedCount += 1;
+        scoreElement.textContent = formatScore(score);
+        pickupTotalElement.textContent = `✦ ${collectedCount}`;
+        burstCollectionParticles(collectible);
+      } else if (collectible.life > 0) {
+        remaining.push(collectible);
+      }
+    }
+    collectibles = remaining;
+
+    for (const particle of collectionParticles) {
+      particle.life -= delta;
+      particle.x += particle.velocityX * delta;
+      particle.y += particle.velocityY * delta;
+      particle.velocityX *= Math.exp(-2.2 * delta);
+      particle.velocityY = particle.velocityY * Math.exp(-2.2 * delta) + 35 * delta;
+    }
+    collectionParticles = collectionParticles.filter((particle) => particle.life > 0);
+
+    for (const ring of collectionRings) ring.life -= delta;
+    collectionRings = collectionRings.filter((ring) => ring.life > 0);
+
+    for (const popup of scorePopups) {
+      popup.life -= delta;
+      popup.y -= 30 * delta;
+    }
+    scorePopups = scorePopups.filter((popup) => popup.life > 0);
+  }
+
   function spawnPlatformPattern() {
     const firstGap = 1 + Math.floor(Math.random() * (PLATFORM_LANES - 2));
     const direction = Math.random() < 0.5 ? 1 : -1;
@@ -442,6 +566,7 @@
       && asteroid.x + asteroid.radius > -10
       && asteroid.x - asteroid.radius < WIDTH + 10,
     );
+    updateCollectibles(delta);
   }
 
   function drawBackground() {
@@ -765,10 +890,141 @@
     }
   }
 
+  function drawCollectibles() {
+    for (const collectible of collectibles) {
+      const pulse = 0.88 + Math.sin(collectible.age * 6) * 0.12;
+      const radius = collectible.radius * pulse;
+      ctx.save();
+      ctx.translate(collectible.x, collectible.y);
+
+      // Rotating halo gives every pickup a bright, easy-to-spot silhouette.
+      ctx.save();
+      ctx.rotate(-collectible.age * 0.55);
+      ctx.globalAlpha = 0.48 + Math.sin(collectible.age * 4) * 0.13;
+      ctx.strokeStyle = collectible.color;
+      ctx.lineWidth = 1.2;
+      ctx.shadowColor = collectible.color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.ellipse(0, 0, radius * 1.55, radius * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      ctx.rotate(collectible.rotation);
+      ctx.shadowColor = collectible.color;
+      ctx.shadowBlur = 20;
+
+      if (collectible.kind === 'star') {
+        const starGradient = ctx.createLinearGradient(0, -radius, 0, radius);
+        starGradient.addColorStop(0, '#fffde2');
+        starGradient.addColorStop(0.45, collectible.color);
+        starGradient.addColorStop(1, '#ffb84f');
+        ctx.fillStyle = starGradient;
+        ctx.strokeStyle = 'rgba(255, 255, 224, 0.95)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let point = 0; point < 10; point += 1) {
+          const angle = -Math.PI / 2 + (point * Math.PI) / 5;
+          const pointRadius = point % 2 === 0 ? radius : radius * 0.46;
+          const x = Math.cos(angle) * pointRadius;
+          const y = Math.sin(angle) * pointRadius;
+          if (point === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else if (collectible.kind === 'coin') {
+        const coinGradient = ctx.createRadialGradient(-radius * 0.3, -radius * 0.36, 1, 0, 0, radius);
+        coinGradient.addColorStop(0, '#fff5bd');
+        coinGradient.addColorStop(0.32, '#ffdb72');
+        coinGradient.addColorStop(1, '#d78324');
+        ctx.fillStyle = coinGradient;
+        ctx.strokeStyle = '#fff0a1';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 0, radius * 0.84, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(145, 83, 22, 0.75)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.ellipse(0, 0, radius * 0.48, radius * 0.67, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fff8cf';
+        ctx.font = `bold ${Math.max(10, radius * 0.82)}px 'Space Grotesk', sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('✦', 0, 1);
+      } else if (collectible.kind === 'planet') {
+        ctx.strokeStyle = 'rgba(231, 195, 255, 0.95)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 0, radius * 1.45, radius * 0.48, -0.24, 0, Math.PI * 2); ctx.stroke();
+        const planetGradient = ctx.createRadialGradient(-radius * 0.35, -radius * 0.4, 1, 0, 0, radius);
+        planetGradient.addColorStop(0, '#fff0ff');
+        planetGradient.addColorStop(0.3, '#d9a8ff');
+        planetGradient.addColorStop(1, '#6549c4');
+        ctx.fillStyle = planetGradient;
+        ctx.beginPath(); ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(244, 216, 255, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(0, 0, radius * 1.45, radius * 0.48, -0.24, Math.PI, Math.PI * 2); ctx.stroke();
+      } else {
+        const gemGradient = ctx.createLinearGradient(-radius, -radius, radius, radius);
+        gemGradient.addColorStop(0, '#f2ffff');
+        gemGradient.addColorStop(0.3, collectible.color);
+        gemGradient.addColorStop(1, collectible.kind === 'gem' ? '#158e86' : '#3270dc');
+        ctx.fillStyle = gemGradient;
+        ctx.strokeStyle = 'rgba(232, 255, 255, 0.95)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(0, -radius);
+        ctx.lineTo(radius * 0.78, -radius * 0.24);
+        ctx.lineTo(radius * 0.58, radius * 0.58);
+        ctx.lineTo(0, radius);
+        ctx.lineTo(-radius * 0.58, radius * 0.58);
+        ctx.lineTo(-radius * 0.78, -radius * 0.24);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.beginPath(); ctx.moveTo(0, -radius); ctx.lineTo(0, radius); ctx.moveTo(-radius * 0.78, -radius * 0.24); ctx.lineTo(radius * 0.78, -radius * 0.24); ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function drawCollectionEffects() {
+    for (const ring of collectionRings) {
+      const progress = 1 - ring.life / ring.maxLife;
+      ctx.save();
+      ctx.globalAlpha = 1 - progress;
+      ctx.strokeStyle = ring.color;
+      ctx.lineWidth = 2.5 * (1 - progress) + 0.5;
+      ctx.shadowColor = ring.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(ring.x, ring.y, 6 + progress * 36, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const particle of collectionParticles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+      ctx.fillStyle = particle.color;
+      ctx.shadowColor = particle.color;
+      ctx.shadowBlur = 10;
+      if (particle.size > 3) ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
+      else { ctx.beginPath(); ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+
+    for (const popup of scorePopups) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, popup.life / popup.maxLife);
+      ctx.fillStyle = '#fff4af';
+      ctx.shadowColor = '#ffc75e';
+      ctx.shadowBlur = 12;
+      ctx.font = '700 17px "Space Grotesk", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('+5', popup.x, popup.y);
+      ctx.restore();
+    }
+  }
+
   function draw() {
     drawBackground();
     drawAsteroids();
     drawObstaclePlatforms();
+    drawCollectibles();
+    drawCollectionEffects();
     drawRocket();
   }
 
