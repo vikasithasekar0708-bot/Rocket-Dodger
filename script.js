@@ -58,6 +58,8 @@
   let asteroids = [];
   let fireballs = [];
   let collectibles = [];
+  let exhaustParticles = [];
+  let exhaustEmitter = 0;
   let collectionParticles = [];
   let collectionRings = [];
   let scorePopups = [];
@@ -347,6 +349,8 @@
     asteroids = [];
     fireballs = [];
     collectibles = [];
+    exhaustParticles = [];
+    exhaustEmitter = 0;
     collectionParticles = [];
     collectionRings = [];
     scorePopups = [];
@@ -832,18 +836,22 @@
   }
 
   function burstCollectionParticles(collectible) {
-    const particleCount = 22;
+    const particleCount = 34;
+    const colors = [collectible.color, '#fff5ce', '#8cecff', '#c99aff', '#ff9e74'];
     for (let index = 0; index < particleCount; index += 1) {
       const angle = (Math.PI * 2 * index) / particleCount + (Math.random() - 0.5) * 0.35;
-      const speed = 55 + Math.random() * 155;
-      const life = 0.35 + Math.random() * 0.45;
+      const speed = 75 + Math.random() * 185;
+      const life = 0.42 + Math.random() * 0.48;
       collectionParticles.push({
         x: collectible.x,
         y: collectible.y,
-        velocityX: Math.cos(angle) * speed,
-        velocityY: Math.sin(angle) * speed,
+        velocityX: Math.cos(angle) * speed + (Math.random() - 0.5) * 22,
+        velocityY: Math.sin(angle) * speed - 16,
         size: 1.4 + Math.random() * 2.8,
-        color: index % 4 === 0 ? '#ffffff' : collectible.color,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        shape: Math.random() < 0.36 ? 'diamond' : 'circle',
+        spin: (Math.random() - 0.5) * 12,
+        glow: 8 + Math.random() * 12,
         life,
         maxLife: life,
       });
@@ -889,6 +897,7 @@
       particle.y += particle.velocityY * delta;
       particle.velocityX *= Math.exp(-2.2 * delta);
       particle.velocityY = particle.velocityY * Math.exp(-2.2 * delta) + 35 * delta;
+      particle.rotation = (particle.rotation || 0) + (particle.spin || 0) * delta;
     }
     collectionParticles = collectionParticles.filter((particle) => particle.life > 0);
 
@@ -921,6 +930,38 @@
         drift: 12 + Math.random() * 18,
       });
     }
+  }
+
+  function updateExhaustParticles(delta, thrusting) {
+    const emitInterval = thrusting ? 0.018 : 0.04;
+    exhaustEmitter += delta;
+    while (exhaustEmitter >= emitInterval) {
+      exhaustEmitter -= emitInterval;
+      const spread = thrusting ? 12 : 7;
+      const tiltOffsetX = Math.sin(rocket.tilt || 0) * -22;
+      const colors = thrusting
+        ? ['#fff4cc', '#ffb35c', '#ff6e4a', '#6ce8ff']
+        : ['#ffcf88', '#ff8d54', '#9a8cff'];
+      const life = (thrusting ? 0.34 : 0.24) + Math.random() * 0.22;
+      exhaustParticles.push({
+        x: rocket.x + tiltOffsetX + (Math.random() - 0.5) * spread,
+        y: rocket.y + 30 + Math.random() * 6,
+        velocityX: -rocket.velocityX * 0.14 + (Math.random() - 0.5) * (thrusting ? 42 : 24),
+        velocityY: (thrusting ? 145 : 95) + Math.random() * 55,
+        size: (thrusting ? 3.2 : 2.1) + Math.random() * 2.6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life,
+        maxLife: life,
+      });
+    }
+
+    for (const particle of exhaustParticles) {
+      particle.life -= delta;
+      particle.x += particle.velocityX * delta;
+      particle.y += particle.velocityY * delta;
+      particle.size += delta * 5.5;
+    }
+    exhaustParticles = exhaustParticles.filter((particle) => particle.life > 0);
   }
 
   function update(delta) {
@@ -970,6 +1011,7 @@
     if (rocket.x === minX || rocket.x === maxX) rocket.velocityX = 0;
     if (rocket.y === minY || rocket.y === maxY) rocket.velocityY = 0;
     rocket.tilt = Math.max(-0.2, Math.min(0.2, rocket.velocityX / maxSpeed * 0.2));
+    updateExhaustParticles(delta, directionX !== 0 || directionY !== 0);
 
     score += delta * 100;
     updateScoreDisplay();
@@ -1532,13 +1574,28 @@
     }
 
     for (const particle of collectionParticles) {
+      const alpha = Math.max(0, particle.life / particle.maxLife);
       ctx.save();
-      ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+      ctx.globalAlpha = alpha;
       ctx.fillStyle = particle.color;
       ctx.shadowColor = particle.color;
-      ctx.shadowBlur = 10;
-      if (particle.size > 3) ctx.fillRect(particle.x, particle.y, particle.size, particle.size);
-      else { ctx.beginPath(); ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2); ctx.fill(); }
+      ctx.shadowBlur = particle.glow || 10;
+      if (particle.shape === 'diamond') {
+        ctx.translate(particle.x, particle.y);
+        ctx.rotate(particle.rotation || 0);
+        const radius = particle.size * 1.15;
+        ctx.beginPath();
+        ctx.moveTo(0, -radius);
+        ctx.lineTo(radius * 0.72, 0);
+        ctx.lineTo(0, radius);
+        ctx.lineTo(-radius * 0.72, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -1628,6 +1685,21 @@
     }
   }
 
+  function drawExhaustParticles() {
+    for (const particle of exhaustParticles) {
+      const progress = Math.max(0, particle.life / particle.maxLife);
+      ctx.save();
+      ctx.globalAlpha = progress * 0.78;
+      ctx.fillStyle = particle.color;
+      ctx.shadowColor = particle.color;
+      ctx.shadowBlur = 12 * progress;
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   function draw() {
     drawBackground();
     drawAsteroids();
@@ -1635,6 +1707,7 @@
     drawObstaclePlatforms();
     drawCollectibles();
     drawCollectionEffects();
+    drawExhaustParticles();
     drawRocket();
     drawCrashEffects();
   }
