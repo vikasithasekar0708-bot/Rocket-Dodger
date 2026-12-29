@@ -53,7 +53,8 @@
   let state = 'ready';
   let currentLevel = 1;
   let score = 0;
-  let bestScore = loadBestScore();
+  let bestScore = Math.floor(loadBestScore());
+  let savedBestScore = bestScore;
   let missionTimeRemaining = TRAINING_DURATION;
   let spawnTimer = 0;
   let collectibleTimer = 0;
@@ -114,6 +115,21 @@
     return String(Math.floor(value)).padStart(5, '0');
   }
 
+  function updateScoreDisplay(persistRecord = false) {
+    const currentScore = Math.floor(score);
+    scoreElement.textContent = formatScore(currentScore);
+
+    if (currentScore > bestScore) {
+      bestScore = currentScore;
+      bestScoreElement.textContent = formatScore(bestScore);
+    }
+
+    if (persistRecord && bestScore > savedBestScore) {
+      saveBestScore(bestScore);
+      savedBestScore = bestScore;
+    }
+  }
+
   function formatMissionTime(seconds) {
     const remaining = Math.max(0, Math.ceil(seconds));
     const minutes = Math.floor(remaining / 60);
@@ -142,6 +158,7 @@
 
   function endGame(impactX = rocket.x, impactY = rocket.y, color = '130, 222, 255') {
     if (state !== 'playing') return;
+    updateScoreDisplay(true);
     state = 'crashing';
     keys.clear();
     touchDirections.clear();
@@ -177,11 +194,7 @@
     state = 'over';
     statusElement.textContent = 'MISSION FAILED';
     statusIndicator.classList.remove('active');
-    if (score > bestScore) {
-      bestScore = score;
-      saveBestScore(bestScore);
-      bestScoreElement.textContent = formatScore(bestScore);
-    }
+    updateScoreDisplay(true);
     overlayKicker.textContent = `LEVEL 0${currentLevel} // MISSION FAILED`;
     overlayTitle.innerHTML = 'MISSION<br><span>FAILED</span>';
     overlayCopy.textContent = currentLevel === 1
@@ -227,11 +240,7 @@
     statusIndicator.classList.remove('active');
     missionTimeRemaining = 0;
     updateMissionHud();
-    if (score > bestScore) {
-      bestScore = score;
-      saveBestScore(bestScore);
-      bestScoreElement.textContent = formatScore(bestScore);
-    }
+    updateScoreDisplay(true);
     overlayKicker.textContent = '45 SECOND TRAINING // COMPLETE';
     overlayTitle.innerHTML = 'LEVEL 01<br><span>CLEAR</span>';
     overlayCopy.textContent = 'Training complete. You are cleared for faster, unpredictable meteor patterns.';
@@ -249,11 +258,7 @@
     statusIndicator.classList.remove('active');
     missionTimeRemaining = 0;
     updateMissionHud();
-    if (score > bestScore) {
-      bestScore = score;
-      saveBestScore(bestScore);
-      bestScoreElement.textContent = formatScore(bestScore);
-    }
+    updateScoreDisplay(true);
     overlayKicker.textContent = '60 SECOND ADVANCED // COMPLETE';
     overlayTitle.innerHTML = 'LEVEL 02<br><span>COMPLETE</span>';
     overlayCopy.textContent = 'Advanced mission complete. You cleared the densest meteor and platform field.';
@@ -475,8 +480,8 @@
 
       if (Math.hypot(rocket.x - collectible.x, rocket.y - collectible.y) < rocket.radius + collectible.radius + 6) {
         score += collectible.value;
+        updateScoreDisplay(true);
         collectedCount += 1;
-        scoreElement.textContent = formatScore(score);
         pickupTotalElement.textContent = `✦ ${collectedCount}`;
         burstCollectionParticles(collectible);
       } else if (collectible.life > 0) {
@@ -570,7 +575,7 @@
     rocket.tilt = Math.max(-0.2, Math.min(0.2, rocket.velocityY / maxSpeed * 0.2));
 
     score += delta * 100;
-    scoreElement.textContent = formatScore(score);
+    updateScoreDisplay();
 
     missionTimeRemaining = Math.max(0, missionTimeRemaining - delta);
     updateMissionHud();
