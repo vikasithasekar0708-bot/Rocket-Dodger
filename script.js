@@ -25,6 +25,8 @@
   const WIDTH = 960;
   const HEIGHT = 600;
   const TRAINING_DURATION = 45;
+  const ADVANCED_DURATION = 60;
+  const PLATFORM_LANES = 8;
   const keys = new Set();
   const touchDirections = new Set();
   const stars = Array.from({ length: 105 }, () => ({
@@ -37,6 +39,7 @@
 
   let rocket;
   let asteroids = [];
+  let obstacleRows = [];
   let state = 'ready';
   let currentLevel = 1;
   let score = 0;
@@ -44,6 +47,7 @@
   let missionTimeRemaining = TRAINING_DURATION;
   let spawnTimer = 0;
   let trainingWave = 0;
+  let platformTimer = 0;
   let lastTime = 0;
   let animationId = 0;
 
@@ -74,10 +78,12 @@
   function resetGame() {
     rocket = { x: 150, y: HEIGHT - 58, radius: 17, speed: 420, tilt: 0, velocityX: 0, velocityY: 0 };
     asteroids = [];
+    obstacleRows = [];
     score = 0;
-    missionTimeRemaining = TRAINING_DURATION;
+    missionTimeRemaining = currentLevel === 1 ? TRAINING_DURATION : ADVANCED_DURATION;
     trainingWave = 0;
-    spawnTimer = currentLevel === 1 ? 0.55 : 0;
+    spawnTimer = currentLevel === 1 ? 0.55 : 0.4;
+    platformTimer = currentLevel === 2 ? 3.5 : 0;
     lastTime = 0;
     scoreElement.textContent = formatScore(0);
     updateMissionHud();
@@ -95,21 +101,19 @@
   }
 
   function updateMissionHud() {
-    const isTraining = currentLevel === 1;
-    missionClock.textContent = isTraining ? formatMissionTime(missionTimeRemaining) : 'ENDLESS';
-    missionTrack.classList.toggle('endless', !isTraining);
-    missionProgress.style.width = isTraining
-      ? `${((TRAINING_DURATION - missionTimeRemaining) / TRAINING_DURATION) * 100}%`
-      : '100%';
+    const duration = currentLevel === 1 ? TRAINING_DURATION : ADVANCED_DURATION;
+    missionClock.textContent = formatMissionTime(missionTimeRemaining);
+    missionTrack.classList.remove('endless');
+    missionProgress.style.width = `${((duration - missionTimeRemaining) / duration) * 100}%`;
   }
 
   function startGame() {
     if (state === 'playing') return;
-    if (state === 'complete') currentLevel = 2;
+    if (state === 'complete' && currentLevel === 1) currentLevel = 2;
     resetGame();
     state = 'playing';
     overlay.classList.add('hidden');
-    statusElement.textContent = currentLevel === 1 ? 'TRAINING' : 'IN FLIGHT';
+    statusElement.textContent = currentLevel === 1 ? 'TRAINING' : 'ADVANCED';
     statusIndicator.classList.add('active');
     cancelAnimationFrame(animationId);
     animationId = requestAnimationFrame(gameLoop);
@@ -156,6 +160,28 @@
     instructionPanel.hidden = true;
     overlayHint.hidden = false;
     overlayHint.innerHTML = 'PRESS <kbd>ENTER</kbd> TO CONTINUE';
+    overlay.classList.remove('hidden');
+  }
+
+  function completeAdvancedMission() {
+    state = 'complete';
+    statusElement.textContent = 'LEVEL CLEAR';
+    statusIndicator.classList.remove('active');
+    missionTimeRemaining = 0;
+    updateMissionHud();
+    if (score > bestScore) {
+      bestScore = score;
+      saveBestScore(bestScore);
+      bestScoreElement.textContent = formatScore(bestScore);
+    }
+    overlayKicker.textContent = '60 SECOND ADVANCED // COMPLETE';
+    overlayTitle.innerHTML = 'LEVEL 02<br><span>COMPLETE</span>';
+    overlayCopy.textContent = 'Advanced mission complete. You cleared the densest meteor and platform field.';
+    buttonLabel.textContent = 'REPLAY LEVEL 02';
+    titleActions.hidden = false;
+    instructionPanel.hidden = true;
+    overlayHint.hidden = false;
+    overlayHint.innerHTML = 'PRESS <kbd>ENTER</kbd> TO REPLAY';
     overlay.classList.remove('hidden');
   }
 
@@ -210,13 +236,13 @@
     const radius = 12 + Math.random() * 27;
     const difficulty = Math.min(score / 1300, 1);
     const difficultyBoost = Math.min(score * 0.1, 125);
-    const speedScale = 1 + difficulty * 0.48;
+    const speedScale = (1 + difficulty * 0.48) * 1.28;
     const sizeFactor = radius < 17 ? 1.2 : radius > 30 ? 0.82 : 1;
     const patternRoll = Math.random();
     let pattern = 'falling';
-    if (score > 260 && patternRoll < 0.32 + difficulty * 0.08) pattern = 'diagonal';
-    else if (score > 520 && patternRoll < 0.58 + difficulty * 0.1) pattern = 'weaving';
-    else if (score > 850 && patternRoll < 0.72 + difficulty * 0.13) pattern = 'sweeper';
+    if (patternRoll < 0.38 + difficulty * 0.08) pattern = 'sweeper';
+    else if (patternRoll < 0.66 + difficulty * 0.08) pattern = 'diagonal';
+    else if (patternRoll < 0.86 + difficulty * 0.06) pattern = 'weaving';
 
     if (pattern === 'sweeper') {
       const direction = Math.random() < 0.5 ? 1 : -1;
@@ -243,7 +269,7 @@
     }
 
     // At higher scores, the same wave can contain more fragments and tighter spacing.
-    const fragmentCount = 1 + Math.floor(Math.random() * (2 + Math.floor(difficulty * 2)));
+    const fragmentCount = 2 + Math.floor(Math.random() * (2 + Math.floor(difficulty * 2)));
     for (let index = 0; index < fragmentCount; index += 1) {
       const fragmentRadius = 7 + Math.random() * 11;
       const fragmentX = fragmentRadius + Math.random() * (WIDTH - fragmentRadius * 2);
@@ -285,6 +311,27 @@
         ? WIDTH - 90 - Math.random() * 150
         : 90 + Math.random() * 150;
       createAsteroid(staggerX, y - 110 - Math.random() * 35, staggerRadius, (Math.random() - 0.5) * 30, speed * 1.04, 'training');
+    }
+  }
+
+  function spawnPlatformPattern() {
+    const firstGap = 1 + Math.floor(Math.random() * (PLATFORM_LANES - 2));
+    const direction = Math.random() < 0.5 ? 1 : -1;
+    const difficultyBoost = Math.min(score * 0.025, 65);
+
+    for (let rowIndex = 0; rowIndex < 2; rowIndex += 1) {
+      const gapLane = rowIndex === 0
+        ? firstGap
+        : (firstGap + direction * (2 + Math.floor(Math.random() * 2)) + PLATFORM_LANES) % PLATFORM_LANES;
+      obstacleRows.push({
+        y: -34 - rowIndex * (132 + Math.random() * 25),
+        height: 28 + Math.random() * 10,
+        gapLane,
+        speed: (190 + Math.random() * 45 + difficultyBoost) * 1.18,
+        age: 0,
+        phase: Math.random() * Math.PI * 2,
+        drift: 12 + Math.random() * 18,
+      });
     }
   }
 
@@ -331,13 +378,12 @@
     score += delta * 100;
     scoreElement.textContent = formatScore(score);
 
-    if (currentLevel === 1) {
-      missionTimeRemaining = Math.max(0, missionTimeRemaining - delta);
-      updateMissionHud();
-      if (missionTimeRemaining <= 0) {
-        completeTrainingMission();
-        return;
-      }
+    missionTimeRemaining = Math.max(0, missionTimeRemaining - delta);
+    updateMissionHud();
+    if (missionTimeRemaining <= 0) {
+      if (currentLevel === 1) completeTrainingMission();
+      else completeAdvancedMission();
+      return;
     }
 
     spawnTimer -= delta;
@@ -345,7 +391,35 @@
       spawnAsteroid();
       spawnTimer = currentLevel === 1
         ? 0.95 + Math.random() * 0.25
-        : Math.max(0.38, 1.05 - score / 6500) + Math.random() * 0.3;
+        : Math.max(0.36, 0.78 - score / 30000) + Math.random() * 0.18;
+    }
+
+    if (currentLevel === 2) {
+      platformTimer -= delta;
+      if (platformTimer <= 0) {
+        spawnPlatformPattern();
+        platformTimer = Math.max(4.4, 6.4 - score / 6500) + Math.random() * 0.9;
+      }
+
+      for (const row of obstacleRows) {
+        row.age += delta;
+        row.y += row.speed * delta;
+        row.offsetX = Math.sin(row.phase + row.age * 0.78) * row.drift;
+
+        const laneWidth = WIDTH / PLATFORM_LANES;
+        for (let lane = 0; lane < PLATFORM_LANES; lane += 1) {
+          if (lane === row.gapLane) continue;
+          const blockX = lane * laneWidth + 4 + row.offsetX;
+          const blockWidth = laneWidth - 8;
+          const overlapsX = Math.abs(rocket.x - (blockX + blockWidth / 2)) < blockWidth / 2 + 25;
+          const overlapsY = Math.abs(rocket.y - row.y) < row.height / 2 + 12;
+          if (overlapsX && overlapsY) {
+            endGame();
+            return;
+          }
+        }
+      }
+      obstacleRows = obstacleRows.filter((row) => row.y - row.height / 2 < HEIGHT + 20);
     }
 
     for (const asteroid of asteroids) {
@@ -641,9 +715,60 @@
     }
   }
 
+  function drawObstaclePlatforms() {
+    const laneWidth = WIDTH / PLATFORM_LANES;
+
+    for (const row of obstacleRows) {
+      for (let lane = 0; lane < PLATFORM_LANES; lane += 1) {
+        if (lane === row.gapLane) continue;
+
+        const blockWidth = laneWidth - 8;
+        const blockHeight = row.height;
+        const centerX = lane * laneWidth + laneWidth / 2 + (row.offsetX || 0);
+        ctx.save();
+        ctx.translate(centerX, row.y);
+
+        const platformGradient = ctx.createLinearGradient(0, -blockHeight / 2, 0, blockHeight / 2);
+        platformGradient.addColorStop(0, '#9ab4d6');
+        platformGradient.addColorStop(0.18, '#536d95');
+        platformGradient.addColorStop(0.55, '#263a5b');
+        platformGradient.addColorStop(1, '#101a31');
+
+        ctx.shadowColor = 'rgba(95, 205, 255, 0.6)';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = platformGradient;
+        ctx.strokeStyle = 'rgba(162, 225, 255, 0.9)';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(-blockWidth / 2 + 7, -blockHeight / 2);
+        ctx.lineTo(blockWidth / 2 - 7, -blockHeight / 2);
+        ctx.lineTo(blockWidth / 2, -blockHeight / 2 + 7);
+        ctx.lineTo(blockWidth / 2, blockHeight / 2 - 5);
+        ctx.lineTo(blockWidth / 2 - 6, blockHeight / 2);
+        ctx.lineTo(-blockWidth / 2 + 6, blockHeight / 2);
+        ctx.lineTo(-blockWidth / 2, blockHeight / 2 - 5);
+        ctx.lineTo(-blockWidth / 2, -blockHeight / 2 + 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = 'rgba(109, 228, 255, 0.92)';
+        ctx.fillRect(-blockWidth / 2 + 12, -blockHeight / 2 + 3, blockWidth - 24, 2);
+        ctx.fillStyle = 'rgba(8, 18, 38, 0.75)';
+        ctx.fillRect(-blockWidth / 2 + 12, 1, blockWidth - 24, 3);
+        ctx.fillStyle = 'rgba(255, 190, 113, 0.9)';
+        ctx.fillRect(-blockWidth / 2 + 5, -2, 4, 4);
+        ctx.fillRect(blockWidth / 2 - 9, -2, 4, 4);
+        ctx.restore();
+      }
+    }
+  }
+
   function draw() {
     drawBackground();
     drawAsteroids();
+    drawObstaclePlatforms();
     drawRocket();
   }
 
