@@ -543,19 +543,29 @@
     crashColor = color;
     crashParticles = [];
 
-    const explosionColors = ['#fff8d8', '#fff1a6', '#ffc56e', '#ff8b62', `rgba(${color}, 1)`];
-    for (let index = 0; index < 58; index += 1) {
-      const angle = (Math.PI * 2 * index) / 58 + (Math.random() - 0.5) * 0.38;
-      const speed = 75 + Math.random() * 275;
-      const life = 0.48 + Math.random() * 0.62;
+    const explosionColors = [
+      '#fff8d8',
+      '#ffe27a',
+      '#ff9e44',
+      '#ff5b6b',
+      '#d27cff',
+      '#6ce8ff',
+      `rgba(${color}, 1)`,
+    ];
+    for (let index = 0; index < 72; index += 1) {
+      const angle = (Math.PI * 2 * index) / 72 + (Math.random() - 0.5) * 0.36;
+      const speed = 80 + Math.random() * 290;
+      const life = 0.52 + Math.random() * 0.65;
+      const roll = Math.random();
       crashParticles.push({
         x: impactX,
         y: impactY,
         velocityX: Math.cos(angle) * speed,
         velocityY: Math.sin(angle) * speed,
-        size: 1.8 + Math.random() * 4.8,
+        size: 2 + Math.random() * 5,
         rotation: Math.random() * Math.PI * 2,
-        spin: (Math.random() - 0.5) * 10,
+        spin: (Math.random() - 0.5) * 12,
+        shape: roll < 0.35 ? 'diamond' : roll < 0.68 ? 'shard' : 'spark',
         life,
         maxLife: life,
         color: explosionColors[Math.floor(Math.random() * explosionColors.length)],
@@ -595,6 +605,13 @@
       particle.rotation += particle.spin * delta;
     }
     crashParticles = crashParticles.filter((particle) => particle.life > 0);
+    for (const particle of exhaustParticles) {
+      particle.life -= delta;
+      particle.x += particle.velocityX * delta;
+      particle.y += particle.velocityY * delta;
+      particle.size += delta * 5.5;
+    }
+    exhaustParticles = exhaustParticles.filter((particle) => particle.life > 0);
     if (crashElapsed >= crashDuration) finishGameOver();
   }
 
@@ -1649,38 +1666,64 @@
       ctx.restore();
     }
 
+    const easedRing = 1 - (1 - progress) * (1 - progress);
     ctx.save();
-    ctx.globalAlpha = 1 - progress;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (1 - progress) * 0.95;
     ctx.strokeStyle = `rgba(${crashColor}, 0.95)`;
-    ctx.lineWidth = 4 * (1 - progress) + 0.5;
-    ctx.shadowColor = `rgba(${crashColor}, 0.85)`;
-    ctx.shadowBlur = 22;
-    ctx.beginPath(); ctx.arc(crashOrigin.x, crashOrigin.y, 10 + progress * 92, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 4.5 * (1 - progress) + 0.5;
+    ctx.shadowColor = `rgba(${crashColor}, 0.9)`;
+    ctx.shadowBlur = 24;
+    ctx.beginPath(); ctx.arc(crashOrigin.x, crashOrigin.y, 10 + easedRing * 102, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
 
-    if (progress > 0.12) {
-      const secondaryProgress = Math.min((progress - 0.12) / 0.88, 1);
+    if (progress > 0.1) {
+      const secondaryProgress = Math.min((progress - 0.1) / 0.9, 1);
+      const secondaryEase = 1 - (1 - secondaryProgress) * (1 - secondaryProgress);
       ctx.save();
-      ctx.globalAlpha = (1 - secondaryProgress) * 0.72;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = (1 - secondaryProgress) * 0.78;
       ctx.strokeStyle = '#fff2c4';
-      ctx.lineWidth = 2.5 * (1 - secondaryProgress) + 0.5;
+      ctx.lineWidth = 2.8 * (1 - secondaryProgress) + 0.5;
       ctx.shadowColor = '#ffbd72';
-      ctx.shadowBlur = 16;
+      ctx.shadowBlur = 18;
       ctx.beginPath();
-      ctx.arc(crashOrigin.x, crashOrigin.y, 6 + secondaryProgress * 68, 0, Math.PI * 2);
+      ctx.arc(crashOrigin.x, crashOrigin.y, 6 + secondaryEase * 76, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
     for (const particle of crashParticles) {
+      const lifeRatio = Math.max(0, particle.life / particle.maxLife);
+      const smoothAlpha = lifeRatio * (0.4 + 0.6 * lifeRatio);
+      const scale = 0.45 + 0.55 * lifeRatio;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = smoothAlpha;
       ctx.translate(particle.x, particle.y);
       ctx.rotate(particle.rotation);
       ctx.fillStyle = particle.color;
-      ctx.shadowColor = `rgba(${crashColor}, 0.9)`;
-      ctx.shadowBlur = 14;
-      ctx.fillRect(-particle.size / 2, -particle.size / 2, particle.size, particle.size * 1.8);
+      ctx.shadowColor = particle.color;
+      ctx.shadowBlur = 16 * lifeRatio;
+      if (particle.shape === 'diamond') {
+        const radius = particle.size * 1.15 * scale;
+        ctx.beginPath();
+        ctx.moveTo(0, -radius);
+        ctx.lineTo(radius * 0.72, 0);
+        ctx.lineTo(0, radius);
+        ctx.lineTo(-radius * 0.72, 0);
+        ctx.closePath();
+        ctx.fill();
+      } else if (particle.shape === 'spark') {
+        const radius = Math.max(0.8, particle.size * 0.72 * scale);
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const width = particle.size * scale;
+        const height = width * 1.9;
+        ctx.fillRect(-width / 2, -height / 2, width, height);
+      }
       ctx.restore();
     }
   }
