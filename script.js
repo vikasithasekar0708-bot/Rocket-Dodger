@@ -10,7 +10,14 @@
   const bestScoreElement = document.querySelector('#best-score');
   const pickupTotalElement = document.querySelector('#pickup-total');
   const statusElement = document.querySelector('#game-status');
+  const gameLevelElement = document.querySelector('#game-level');
   const statusIndicator = document.querySelector('.hud-indicator');
+  const pauseButton = document.querySelector('#pause-button');
+  const pauseLabel = document.querySelector('#pause-label');
+  const pauseIcon = document.querySelector('#pause-icon');
+  const restartButton = document.querySelector('#restart-button');
+  const pauseOverlay = document.querySelector('#pause-overlay');
+  const resumeButton = document.querySelector('#resume-button');
   const missionClock = document.querySelector('#mission-clock');
   const missionTrack = document.querySelector('#mission-track');
   const missionProgress = document.querySelector('#mission-progress');
@@ -40,6 +47,7 @@
 
   let rocket;
   let asteroids = [];
+  let fireballs = [];
   let collectibles = [];
   let collectionParticles = [];
   let collectionRings = [];
@@ -57,6 +65,7 @@
   let savedBestScore = bestScore;
   let missionTimeRemaining = TRAINING_DURATION;
   let spawnTimer = 0;
+  let fireballTimer = 0;
   let collectibleTimer = 0;
   let collectedCount = 0;
   let trainingWave = 0;
@@ -91,6 +100,7 @@
   function resetGame() {
     rocket = { x: 150, y: HEIGHT - 58, radius: 17, speed: 420, tilt: 0, velocityX: 0, velocityY: 0 };
     asteroids = [];
+    fireballs = [];
     collectibles = [];
     collectionParticles = [];
     collectionRings = [];
@@ -104,6 +114,7 @@
     missionTimeRemaining = currentLevel === 1 ? TRAINING_DURATION : ADVANCED_DURATION;
     trainingWave = 0;
     spawnTimer = currentLevel === 1 ? 0.55 : 0.4;
+    fireballTimer = currentLevel === 1 ? 4.5 : 3.2;
     platformTimer = currentLevel === 2 ? 3.5 : 0;
     lastTime = 0;
     scoreElement.textContent = formatScore(0);
@@ -144,22 +155,74 @@
     missionProgress.style.width = `${((duration - missionTimeRemaining) / duration) * 100}%`;
   }
 
-  function startGame() {
-    if (state === 'playing' || state === 'crashing') return;
-    if (state === 'complete' && currentLevel === 1) currentLevel = 2;
+  function updateActionControls() {
+    const paused = state === 'paused';
+    pauseButton.disabled = state !== 'playing' && !paused;
+    pauseButton.setAttribute('aria-label', paused ? 'Resume game' : 'Pause game');
+    pauseButton.title = paused ? 'Resume game' : 'Pause game';
+    pauseLabel.textContent = paused ? 'RESUME' : 'PAUSE';
+    pauseIcon.textContent = paused ? '▶' : 'Ⅱ';
+    pauseButton.classList.toggle('is-paused', paused);
+    pauseOverlay.hidden = !paused;
+    statusIndicator.classList.toggle('paused', paused);
+  }
+
+  function launchLevel() {
     resetGame();
     state = 'playing';
     overlay.classList.add('hidden');
-    statusElement.textContent = currentLevel === 1 ? 'TRAINING' : 'ADVANCED';
+    gameLevelElement.textContent = currentLevel === 1 ? 'LEVEL 01 · TRAINING' : 'LEVEL 02 · ADVANCED';
+    statusElement.textContent = 'IN FLIGHT';
     statusIndicator.classList.add('active');
+    updateActionControls();
     cancelAnimationFrame(animationId);
     animationId = requestAnimationFrame(gameLoop);
+  }
+
+  function startGame() {
+    if (state === 'playing' || state === 'paused' || state === 'crashing') return;
+    if (state === 'complete' && currentLevel === 1) currentLevel = 2;
+    launchLevel();
+  }
+
+  function restartGame() {
+    cancelAnimationFrame(animationId);
+    updateScoreDisplay(true);
+    keys.clear();
+    touchDirections.clear();
+    touchButtons.forEach((button) => button.classList.remove('pressed'));
+    launchLevel();
+  }
+
+  function togglePause() {
+    if (state === 'playing') {
+      state = 'paused';
+      cancelAnimationFrame(animationId);
+      lastTime = 0;
+      keys.clear();
+      touchDirections.clear();
+      touchButtons.forEach((button) => button.classList.remove('pressed'));
+      statusElement.textContent = 'PAUSED';
+      statusIndicator.classList.remove('active');
+      updateActionControls();
+      return;
+    }
+
+    if (state === 'paused') {
+      state = 'playing';
+      lastTime = 0;
+      statusElement.textContent = 'IN FLIGHT';
+      statusIndicator.classList.add('active');
+      updateActionControls();
+      animationId = requestAnimationFrame(gameLoop);
+    }
   }
 
   function endGame(impactX = rocket.x, impactY = rocket.y, color = '130, 222, 255') {
     if (state !== 'playing') return;
     updateScoreDisplay(true);
     state = 'crashing';
+    updateActionControls();
     keys.clear();
     touchDirections.clear();
     touchButtons.forEach((button) => button.classList.remove('pressed'));
@@ -206,6 +269,7 @@
     overlayHint.hidden = false;
     overlayHint.innerHTML = 'PRESS <kbd>ENTER</kbd> TO LAUNCH';
     overlay.classList.remove('hidden');
+    updateActionControls();
   }
 
   function updateCrashEffects(delta) {
@@ -225,8 +289,9 @@
   function rocketCollidesWithAsteroid(asteroid) {
     const dx = asteroid.x - rocket.x;
     const dy = asteroid.y - rocket.y;
-    const cosine = Math.cos(rocket.tilt);
-    const sine = Math.sin(rocket.tilt);
+    const angle = rocket.tilt - Math.PI / 2;
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
     const localX = dx * cosine + dy * sine;
     const localY = -dx * sine + dy * cosine;
     const nearestX = Math.max(-26, Math.min(29, localX));
@@ -250,6 +315,7 @@
     overlayHint.hidden = false;
     overlayHint.innerHTML = 'PRESS <kbd>ENTER</kbd> TO CONTINUE';
     overlay.classList.remove('hidden');
+    updateActionControls();
   }
 
   function completeAdvancedMission() {
@@ -268,6 +334,7 @@
     overlayHint.hidden = false;
     overlayHint.innerHTML = 'PRESS <kbd>ENTER</kbd> TO REPLAY';
     overlay.classList.remove('hidden');
+    updateActionControls();
   }
 
   function createAsteroid(x, y, radius, velocityX, velocityY, type = 'falling', waveAmplitude = 0) {
@@ -309,6 +376,19 @@
       waveFrequency: 1.2 + Math.random() * 1.1,
       wavePhase: Math.random() * Math.PI * 2,
       glowColor,
+    });
+  }
+
+  function spawnFireball() {
+    const radius = 13 + Math.random() * 9;
+    fireballs.push({
+      x: radius + Math.random() * (WIDTH - radius * 2),
+      y: -radius - 8,
+      radius,
+      velocityX: (Math.random() - 0.5) * 90,
+      velocityY: 215 + Math.random() * 105 + (currentLevel === 2 ? 35 : 0),
+      age: 0,
+      pulse: Math.random() * Math.PI * 2,
     });
   }
 
@@ -572,7 +652,7 @@
     rocket.y = Math.max(minY, Math.min(maxY, nextY));
     if (rocket.x === minX || rocket.x === maxX) rocket.velocityX = 0;
     if (rocket.y === minY || rocket.y === maxY) rocket.velocityY = 0;
-    rocket.tilt = Math.max(-0.2, Math.min(0.2, rocket.velocityY / maxSpeed * 0.2));
+    rocket.tilt = Math.max(-0.2, Math.min(0.2, rocket.velocityX / maxSpeed * 0.2));
 
     score += delta * 100;
     updateScoreDisplay();
@@ -591,6 +671,14 @@
       spawnTimer = currentLevel === 1
         ? 0.95 + Math.random() * 0.25
         : Math.max(0.36, 0.78 - score / 30000) + Math.random() * 0.18;
+    }
+
+    fireballTimer -= delta;
+    if (fireballTimer <= 0) {
+      spawnFireball();
+      fireballTimer = currentLevel === 1
+        ? 6 + Math.random() * 2
+        : 4.2 + Math.random() * 1.6;
     }
 
     if (currentLevel === 2) {
@@ -639,6 +727,22 @@
       && asteroid.x + asteroid.radius > -10
       && asteroid.x - asteroid.radius < WIDTH + 10,
     );
+
+    for (const fireball of fireballs) {
+      fireball.age += delta;
+      fireball.x += fireball.velocityX * delta;
+      fireball.y += fireball.velocityY * delta;
+      fireball.pulse += delta * 8;
+      if (Math.hypot(rocket.x - fireball.x, rocket.y - fireball.y) < rocket.radius + fireball.radius * 0.8) {
+        endGame(rocket.x, rocket.y, '255, 112, 52');
+        return;
+      }
+    }
+    fireballs = fireballs.filter((fireball) =>
+      fireball.y - fireball.radius < HEIGHT + 20
+      && fireball.x + fireball.radius > -20
+      && fireball.x - fireball.radius < WIDTH + 20,
+    );
     updateCollectibles(delta);
   }
 
@@ -674,7 +778,7 @@
     ctx.save();
     if (state === 'crashing') ctx.globalAlpha = Math.max(0, 1 - crashElapsed / 0.3);
     ctx.translate(ship.x, ship.y);
-    ctx.rotate(ship.tilt);
+    ctx.rotate(ship.tilt - Math.PI / 2);
 
     // Soft engine aura and layered animated exhaust trail.
     const engineGlow = ctx.createRadialGradient(-23, 0, 1, -23, 0, thrusting ? 45 * pulse : 28 * pulse);
@@ -806,6 +910,47 @@
       ctx.beginPath(); ctx.arc(-3, rivetY, 0.8, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
+  }
+
+  function drawFireballs() {
+    for (const fireball of fireballs) {
+      const angle = Math.atan2(fireball.velocityY, fireball.velocityX) - Math.PI / 2;
+      const pulse = 0.9 + Math.sin(fireball.pulse) * 0.1;
+      ctx.save();
+      ctx.translate(fireball.x, fireball.y);
+      ctx.rotate(angle);
+
+      const tail = ctx.createLinearGradient(0, -fireball.radius * 3.2, 0, 0);
+      tail.addColorStop(0, 'rgba(255, 75, 35, 0)');
+      tail.addColorStop(0.52, 'rgba(255, 93, 37, 0.18)');
+      tail.addColorStop(1, 'rgba(255, 174, 76, 0.72)');
+      ctx.fillStyle = tail;
+      ctx.beginPath();
+      ctx.moveTo(-fireball.radius * 0.52, -fireball.radius * 0.35);
+      ctx.quadraticCurveTo(-fireball.radius * 0.4, -fireball.radius * 2.45, 0, -fireball.radius * 3.1);
+      ctx.quadraticCurveTo(fireball.radius * 0.4, -fireball.radius * 2.45, fireball.radius * 0.52, -fireball.radius * 0.35);
+      ctx.closePath();
+      ctx.fill();
+
+      const glow = ctx.createRadialGradient(-fireball.radius * 0.28, -fireball.radius * 0.32, 1, 0, 0, fireball.radius * 1.6);
+      glow.addColorStop(0, '#fff7be');
+      glow.addColorStop(0.28, '#ffd16e');
+      glow.addColorStop(0.62, '#ff762f');
+      glow.addColorStop(1, 'rgba(255, 79, 35, 0)');
+      ctx.shadowColor = '#ff7033';
+      ctx.shadowBlur = fireball.radius * 1.25;
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, fireball.radius * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = 'rgba(255, 255, 218, 0.9)';
+      ctx.beginPath();
+      ctx.arc(-fireball.radius * 0.2, -fireball.radius * 0.24, fireball.radius * 0.23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function drawAsteroids() {
@@ -1169,6 +1314,7 @@
   function draw() {
     drawBackground();
     drawAsteroids();
+    drawFireballs();
     drawObstaclePlatforms();
     drawCollectibles();
     drawCollectionEffects();
@@ -1185,6 +1331,9 @@
   }
 
   startButton.addEventListener('click', startGame);
+  pauseButton.addEventListener('click', togglePause);
+  restartButton.addEventListener('click', restartGame);
+  resumeButton.addEventListener('click', togglePause);
   document.querySelector('#instructions-button').addEventListener('click', () => {
     titleActions.hidden = true;
     instructionPanel.hidden = false;
@@ -1209,6 +1358,14 @@
   window.addEventListener('keydown', (event) => {
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(key)) event.preventDefault();
+    if (key === 'p' && (state === 'playing' || state === 'paused')) {
+      togglePause();
+      return;
+    }
+    if (state === 'paused') {
+      if (key === 'Enter') togglePause();
+      return;
+    }
     keys.add(key);
     if (key === 'Enter' && state !== 'playing' && !instructionPanel.hidden) return;
     if (key === 'Enter' && state !== 'playing' && state !== 'crashing') startGame();

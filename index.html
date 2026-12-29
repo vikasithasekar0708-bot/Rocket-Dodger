@@ -42,18 +42,32 @@
 
       <section class="game-frame" aria-label="Rocket Dodger game">
         <div class="game-hud" aria-live="polite">
-          <div class="hud-item">
-            <div class="hud-label-row"><span class="hud-label">SCORE</span><span class="pickup-total" id="pickup-total">✦ 0</span></div>
+          <div class="hud-item hud-score">
+            <div class="hud-label-row"><span class="hud-label">CURRENT SCORE</span><span class="pickup-total" id="pickup-total">✦ 0</span></div>
             <span class="hud-value" id="score">00000</span>
           </div>
           <div class="hud-center">
-            <div class="hud-status"><span class="hud-indicator"></span><span id="game-status">LEVEL 01</span></div>
+            <div class="hud-status-row">
+              <span class="hud-level" id="game-level">LEVEL 01 · TRAINING</span>
+              <span class="hud-status"><span class="hud-indicator"></span><span id="game-status">READY</span></span>
+            </div>
+            <span class="mission-label">TIME REMAINING</span>
             <span class="mission-clock" id="mission-clock">00:45</span>
             <span class="mission-track" id="mission-track"><span id="mission-progress"></span></span>
           </div>
-          <div class="hud-item hud-right">
-            <span class="hud-label">BEST RUN</span>
-            <span class="hud-value" id="best-score">00000</span>
+          <div class="hud-right-group">
+            <div class="hud-item hud-right">
+              <span class="hud-label">HIGH SCORE</span>
+              <span class="hud-value" id="best-score">00000</span>
+            </div>
+            <div class="hud-actions" aria-label="Game controls">
+              <button class="hud-action" id="pause-button" type="button" aria-label="Pause game" title="Pause game" disabled>
+                <span class="hud-action-icon" id="pause-icon" aria-hidden="true">Ⅱ</span><span id="pause-label">PAUSE</span>
+              </button>
+              <button class="hud-action" id="restart-button" type="button" aria-label="Restart level" title="Restart level">
+                <span class="hud-action-icon restart-icon" aria-hidden="true">↻</span><span>RESTART</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -61,6 +75,14 @@
           <canvas id="game-canvas" width="960" height="600" aria-label="Game field. Use arrow keys or WASD to move the rocket.">
             Your browser does not support HTML canvas. Please use a modern browser to play.
           </canvas>
+          <div class="pause-overlay" id="pause-overlay" hidden>
+            <div class="pause-card">
+              <span class="pause-kicker">FLIGHT SYSTEMS HOLD</span>
+              <h2>MISSION <span>PAUSED</span></h2>
+              <p>Your run is saved in place. Resume when you’re ready.</p>
+              <button class="launch-button pause-resume-button" id="resume-button" type="button"><span>RESUME FLIGHT</span><span aria-hidden="true">▶</span></button>
+            </div>
+          </div>
           <div class="touch-controls" aria-label="Touch movement controls">
             <button class="touch-button" type="button" data-touch-direction="left" aria-label="Move rocket left">←</button>
             <button class="touch-button" type="button" data-touch-direction="right" aria-label="Move rocket right">→</button>
@@ -83,7 +105,7 @@
               </div>
               <div class="instruction-panel" id="instruction-panel" hidden>
                 <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or</span> <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> <span>to steer</span></p>
-                <p>Slip between the drifting space debris. One collision ends your run.</p>
+                <p>Dodge the drifting debris and incoming fireballs. One collision ends your run.</p>
                 <p>Collect glowing stars, gems, coins, and tiny planets for <strong>+5 points</strong> each.</p>
                 <button class="back-button" id="back-button" type="button">← BACK TO LAUNCH</button>
               </div>
@@ -94,7 +116,7 @@
 
         <div class="game-footer">
           <div class="controls-hint"><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>or</span><span class="key-group"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span><span>to steer</span></div>
-          <span class="footer-note"><span class="asteroid-icon" aria-hidden="true">✹</span> AVOID THE ASTEROIDS</span>
+          <span class="footer-note"><span class="asteroid-icon" aria-hidden="true">✹</span> DODGE ASTEROIDS + FIREBALLS</span>
         </div>
       </section>
 
