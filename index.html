@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
 </head>
-<body>
+<body data-theme="blue">
   <div class="space-backdrop" aria-hidden="true">
     <span class="starfield starfield-far"></span>
     <span class="starfield starfield-near"></span>
@@ -96,11 +96,12 @@
               <div class="title-actions" id="title-actions">
                 <button class="launch-button" id="start-button" type="button"><span id="button-label">START GAME</span><span aria-hidden="true">↗</span></button>
                 <button class="secondary-button" id="instructions-button" type="button"><span>INSTRUCTIONS</span><span aria-hidden="true">⌄</span></button>
-                <div class="theme-picker" aria-label="Choose a space theme">
+                <div class="theme-picker" role="group" aria-label="Choose a space theme">
                   <span class="theme-label">FLIGHT DECK</span>
-                  <button class="theme-button active" type="button" data-theme="nebula" aria-label="Nebula theme" aria-pressed="true"><span></span></button>
-                  <button class="theme-button" type="button" data-theme="aurora" aria-label="Aurora theme" aria-pressed="false"><span></span></button>
-                  <button class="theme-button" type="button" data-theme="ember" aria-label="Ember theme" aria-pressed="false"><span></span></button>
+                  <button class="theme-button active" type="button" data-theme="blue" aria-label="Blue space theme" title="Blue" aria-pressed="true"><span></span><span class="theme-name">BLUE</span></button>
+                  <button class="theme-button" type="button" data-theme="purple" aria-label="Purple space theme" title="Purple" aria-pressed="false"><span></span><span class="theme-name">PURPLE</span></button>
+                  <button class="theme-button" type="button" data-theme="red" aria-label="Red space theme" title="Red" aria-pressed="false"><span></span><span class="theme-name">RED</span></button>
+                  <button class="theme-button" type="button" data-theme="green" aria-label="Green space theme" title="Green" aria-pressed="false"><span></span><span class="theme-name">GREEN</span></button>
                 </div>
               </div>
               <div class="instruction-panel" id="instruction-panel" hidden>

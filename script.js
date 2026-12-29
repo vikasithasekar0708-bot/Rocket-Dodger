@@ -35,6 +35,7 @@
   const TRAINING_DURATION = 45;
   const ADVANCED_DURATION = 60;
   const PLATFORM_LANES = 8;
+  const THEMES = ['blue', 'purple', 'red', 'green'];
   const keys = new Set();
   const touchDirections = new Set();
   const stars = Array.from({ length: 105 }, () => ({
@@ -72,6 +73,12 @@
   let platformTimer = 0;
   let lastTime = 0;
   let animationId = 0;
+  let themeCanvasColors = {
+    start: '#080d1b',
+    end: '#101a32',
+    gridRgb: '116, 145, 201',
+    accentRgb: '83, 191, 255',
+  };
 
   function loadBestScore() {
     try {
@@ -86,6 +93,36 @@
       window.localStorage.setItem('rocket-dodger-best', String(value));
     } catch {
       // The game remains playable when browser storage is unavailable.
+    }
+  }
+
+  function loadTheme() {
+    try {
+      const savedTheme = window.localStorage.getItem('rocket-dodger-theme');
+      return THEMES.includes(savedTheme) ? savedTheme : 'blue';
+    } catch {
+      return 'blue';
+    }
+  }
+
+  function applyTheme(theme) {
+    const selectedTheme = THEMES.includes(theme) ? theme : 'blue';
+    document.body.dataset.theme = selectedTheme;
+    themeCanvasColors = {
+      start: getComputedStyle(document.body).getPropertyValue('--canvas-start').trim(),
+      end: getComputedStyle(document.body).getPropertyValue('--canvas-end').trim(),
+      gridRgb: getComputedStyle(document.body).getPropertyValue('--canvas-grid-rgb').trim(),
+      accentRgb: getComputedStyle(document.body).getPropertyValue('--theme-accent-rgb').trim(),
+    };
+    themeButtons.forEach((button) => {
+      const selected = button.dataset.theme === selectedTheme;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    try {
+      window.localStorage.setItem('rocket-dodger-theme', selectedTheme);
+    } catch {
+      // Theme selection still works when browser storage is unavailable.
     }
   }
 
@@ -748,12 +785,12 @@
 
   function drawBackground() {
     const gradient = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-    gradient.addColorStop(0, '#080d1b');
-    gradient.addColorStop(1, '#101a32');
+    gradient.addColorStop(0, themeCanvasColors.start);
+    gradient.addColorStop(1, themeCanvasColors.end);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    ctx.strokeStyle = 'rgba(116, 145, 201, 0.055)';
+    ctx.strokeStyle = `rgba(${themeCanvasColors.gridRgb}, 0.075)`;
     ctx.lineWidth = 1;
     for (let x = 0; x <= WIDTH; x += 60) {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, HEIGHT); ctx.stroke();
@@ -782,9 +819,9 @@
 
     // Soft engine aura and layered animated exhaust trail.
     const engineGlow = ctx.createRadialGradient(-23, 0, 1, -23, 0, thrusting ? 45 * pulse : 28 * pulse);
-    engineGlow.addColorStop(0, thrusting ? 'rgba(141, 239, 255, 0.58)' : 'rgba(141, 200, 255, 0.34)');
-    engineGlow.addColorStop(0.35, 'rgba(105, 160, 255, 0.18)');
-    engineGlow.addColorStop(1, 'rgba(94, 117, 255, 0)');
+    engineGlow.addColorStop(0, `rgba(${themeCanvasColors.accentRgb}, ${thrusting ? 0.66 : 0.4})`);
+    engineGlow.addColorStop(0.35, `rgba(${themeCanvasColors.accentRgb}, 0.22)`);
+    engineGlow.addColorStop(1, `rgba(${themeCanvasColors.accentRgb}, 0)`);
     ctx.fillStyle = engineGlow;
     ctx.beginPath(); ctx.ellipse(-23, 0, thrusting ? 48 * pulse : 31 * pulse, 22 * pulse, 0, 0, Math.PI * 2); ctx.fill();
 
@@ -1346,13 +1383,7 @@
   });
   themeButtons.forEach((button) => {
     button.addEventListener('click', () => {
-      const theme = button.dataset.theme;
-      document.body.dataset.theme = theme;
-      themeButtons.forEach((option) => {
-        const selected = option === button;
-        option.classList.toggle('active', selected);
-        option.setAttribute('aria-pressed', String(selected));
-      });
+      applyTheme(button.dataset.theme);
     });
   });
   window.addEventListener('keydown', (event) => {
@@ -1406,6 +1437,7 @@
   window.addEventListener('resize', resizeCanvas);
 
   bestScoreElement.textContent = formatScore(bestScore);
+  applyTheme(loadTheme());
   resizeCanvas();
   draw();
 })();
