@@ -29,6 +29,9 @@
   const overlayHint = document.querySelector('#overlay-hint');
   const themeButtons = document.querySelectorAll('.theme-button');
   const touchButtons = document.querySelectorAll('.touch-button');
+  const soundButton = document.querySelector('#sound-button');
+  const soundIcon = document.querySelector('#sound-icon');
+  const soundLabel = document.querySelector('#sound-label');
 
   const WIDTH = 960;
   const HEIGHT = 600;
@@ -79,6 +82,17 @@
     gridRgb: '116, 145, 201',
     accentRgb: '83, 191, 255',
   };
+  let audioEnabled = loadSoundSetting();
+  let audioContext = null;
+  let masterGain = null;
+  let musicGain = null;
+  let sfxGain = null;
+  let musicOscillators = [];
+  let musicTimer = null;
+  let musicStep = 0;
+  let thrusterGain = null;
+  let thrusterOscillator = null;
+  let movementSoundActive = false;
 
   function loadBestScore() {
     try {
@@ -94,6 +108,194 @@
     } catch {
       // The game remains playable when browser storage is unavailable.
     }
+  }
+
+  function loadSoundSetting() {
+    try {
+      return window.localStorage.getItem('rocket-dodger-sound') === 'on';
+    } catch {
+      return false;
+    }
+  }
+
+  function updateSoundButton() {
+    soundLabel.textContent = audioEnabled ? 'SOUND ON' : 'SOUND OFF';
+    soundIcon.textContent = audioEnabled ? '♫' : '♪';
+    soundButton.setAttribute('aria-pressed', String(audioEnabled));
+    soundButton.setAttribute('aria-label', audioEnabled ? 'Turn sound off' : 'Turn sound on');
+    soundButton.title = audioEnabled ? 'Turn sound off' : 'Turn sound on';
+  }
+
+  function initializeAudio() {
+    if (audioContext) {
+      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      return true;
+    }
+
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      soundButton.disabled = true;
+      soundButton.title = 'Web Audio is not supported in this browser';
+      return false;
+    }
+
+    audioContext = new AudioContextConstructor();
+    masterGain = audioContext.createGain();
+    musicGain = audioContext.createGain();
+    sfxGain = audioContext.createGain();
+    masterGain.gain.value = audioEnabled ? 0.68 : 0;
+    musicGain.gain.value = 0.0001;
+    sfxGain.gain.value = 0.78;
+    musicGain.connect(masterGain);
+    sfxGain.connect(masterGain);
+    masterGain.connect(audioContext.destination);
+
+    const filter = audioContext.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 360;
+    thrusterGain = audioContext.createGain();
+    thrusterGain.gain.value = 0.0001;
+    thrusterOscillator = audioContext.createOscillator();
+    thrusterOscillator.type = 'sawtooth';
+    thrusterOscillator.frequency.value = 88;
+    thrusterOscillator.connect(filter);
+    filter.connect(thrusterGain);
+    thrusterGain.connect(sfxGain);
+    thrusterOscillator.start();
+
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    return true;
+  }
+
+  function setSoundEnabled(enabled) {
+    audioEnabled = Boolean(enabled);
+    updateSoundButton();
+    try {
+      window.localStorage.setItem('rocket-dodger-sound', audioEnabled ? 'on' : 'off');
+    } catch {
+      // The sound toggle remains usable when browser storage is unavailable.
+    }
+
+    if (audioEnabled) {
+      if (!initializeAudio()) {
+        audioEnabled = false;
+        updateSoundButton();
+        return;
+      }
+      masterGain.gain.setTargetAtTime(0.68, audioContext.currentTime, 0.04);
+      if (state !== 'paused' && state !== 'crashing') startMusic();
+      return;
+    }
+
+    stopMusic();
+    setThrusterActive(false);
+    if (masterGain) masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.025);
+  }
+
+  function playTone(frequency, duration, waveform, volume, destination, endFrequency, delay = 0) {
+    if (!audioEnabled || !audioContext || !destination) return;
+    const startAt = audioContext.currentTime + delay;
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(frequency, startAt);
+    if (endFrequency) oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startAt + duration);
+    envelope.gain.setValueAtTime(0.0001, startAt);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(volume, 0.0002), startAt + Math.min(0.025, duration * 0.2));
+    envelope.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+    oscillator.connect(envelope);
+    envelope.connect(destination);
+    oscillator.start(startAt);
+    oscillator.stop(startAt + duration + 0.02);
+  }
+
+  function startMusic() {
+    if (!audioEnabled || !initializeAudio() || musicTimer !== null) return;
+    const now = audioContext.currentTime;
+    musicGain.gain.cancelScheduledValues(now);
+    musicGain.gain.setTargetAtTime(0.62, now, 0.18);
+
+    [[110, 0.045], [164.81, 0.022], [220, 0.012]].forEach(([frequency, volume]) => {
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      oscillator.type = 'sine';
+      oscillator.frequency.value = frequency;
+      gain.gain.value = volume;
+      oscillator.connect(gain);
+      gain.connect(musicGain);
+      oscillator.start();
+      musicOscillators.push(oscillator);
+    });
+
+    const notes = [440, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 392];
+    const playNextNote = () => {
+      if (state === 'paused' || state === 'crashing' || !audioEnabled) return;
+      playTone(notes[musicStep % notes.length], 0.42, 'sine', 0.045, musicGain);
+      musicStep += 1;
+    };
+    playNextNote();
+    musicTimer = window.setInterval(playNextNote, 720);
+  }
+
+  function stopMusic() {
+    if (musicTimer !== null) {
+      window.clearInterval(musicTimer);
+      musicTimer = null;
+    }
+    if (!audioContext || !musicGain) return;
+    const now = audioContext.currentTime;
+    musicGain.gain.cancelScheduledValues(now);
+    musicGain.gain.setTargetAtTime(0.0001, now, 0.06);
+    musicOscillators.forEach((oscillator) => {
+      try {
+        oscillator.stop(now + 0.3);
+      } catch {
+        // Oscillators that already stopped need no further cleanup.
+      }
+    });
+    musicOscillators = [];
+  }
+
+  function setThrusterActive(active) {
+    const shouldPlay = Boolean(active && audioEnabled && state === 'playing');
+    if (movementSoundActive === shouldPlay) return;
+    movementSoundActive = shouldPlay;
+    if (!thrusterGain || !audioContext) return;
+    const now = audioContext.currentTime;
+    thrusterGain.gain.cancelScheduledValues(now);
+    thrusterGain.gain.setTargetAtTime(shouldPlay ? 0.055 : 0.0001, now, 0.055);
+  }
+
+  function playPickupSound() {
+    if (!audioEnabled || !initializeAudio()) return;
+    [659.25, 880, 1174.66].forEach((frequency, index) => {
+      playTone(frequency, 0.18, 'sine', 0.095, sfxGain, undefined, index * 0.045);
+    });
+  }
+
+  function playExplosionSound() {
+    if (!audioEnabled || !initializeAudio()) return;
+    playTone(145, 0.48, 'sawtooth', 0.16, sfxGain, 42);
+
+    const duration = 0.36;
+    const buffer = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * duration), audioContext.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let index = 0; index < data.length; index += 1) data[index] = (Math.random() * 2 - 1) * (1 - index / data.length);
+    const noise = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const envelope = audioContext.createGain();
+    const now = audioContext.currentTime;
+    noise.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(900, now);
+    filter.frequency.exponentialRampToValueAtTime(180, now + duration);
+    envelope.gain.setValueAtTime(0.11, now);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    noise.connect(filter);
+    filter.connect(envelope);
+    envelope.connect(sfxGain);
+    noise.start(now);
+    noise.stop(now + duration);
   }
 
   function loadTheme() {
@@ -212,6 +414,8 @@
     statusElement.textContent = 'IN FLIGHT';
     statusIndicator.classList.add('active');
     updateActionControls();
+    setThrusterActive(false);
+    if (audioEnabled) startMusic();
     cancelAnimationFrame(animationId);
     animationId = requestAnimationFrame(gameLoop);
   }
@@ -242,6 +446,8 @@
       statusElement.textContent = 'PAUSED';
       statusIndicator.classList.remove('active');
       updateActionControls();
+      stopMusic();
+      setThrusterActive(false);
       return;
     }
 
@@ -251,6 +457,7 @@
       statusElement.textContent = 'IN FLIGHT';
       statusIndicator.classList.add('active');
       updateActionControls();
+      if (audioEnabled) startMusic();
       animationId = requestAnimationFrame(gameLoop);
     }
   }
@@ -260,6 +467,9 @@
     updateScoreDisplay(true);
     state = 'crashing';
     updateActionControls();
+    stopMusic();
+    setThrusterActive(false);
+    playExplosionSound();
     keys.clear();
     touchDirections.clear();
     touchButtons.forEach((button) => button.classList.remove('pressed'));
@@ -292,6 +502,7 @@
 
   function finishGameOver() {
     state = 'over';
+    stopMusic();
     statusElement.textContent = 'MISSION FAILED';
     statusIndicator.classList.remove('active');
     updateScoreDisplay(true);
@@ -338,6 +549,7 @@
 
   function completeTrainingMission() {
     state = 'complete';
+    stopMusic();
     statusElement.textContent = 'LEVEL CLEAR';
     statusIndicator.classList.remove('active');
     missionTimeRemaining = 0;
@@ -357,6 +569,7 @@
 
   function completeAdvancedMission() {
     state = 'complete';
+    stopMusic();
     statusElement.textContent = 'LEVEL CLEAR';
     statusIndicator.classList.remove('active');
     missionTimeRemaining = 0;
@@ -597,6 +810,7 @@
 
       if (Math.hypot(rocket.x - collectible.x, rocket.y - collectible.y) < rocket.radius + collectible.radius + 6) {
         score += collectible.value;
+        playPickupSound();
         updateScoreDisplay(true);
         collectedCount += 1;
         pickupTotalElement.textContent = `✦ ${collectedCount}`;
@@ -660,10 +874,14 @@
       updateCrashEffects(delta);
       return;
     }
-    if (state !== 'playing') return;
+    if (state !== 'playing') {
+      setThrusterActive(false);
+      return;
+    }
 
     const directionX = Number(keys.has('ArrowRight') || keys.has('d') || touchDirections.has('right')) - Number(keys.has('ArrowLeft') || keys.has('a') || touchDirections.has('left'));
     const directionY = Number(keys.has('ArrowDown') || keys.has('s')) - Number(keys.has('ArrowUp') || keys.has('w'));
+    setThrusterActive(directionX !== 0 || directionY !== 0);
     const length = Math.hypot(directionX, directionY) || 1;
     const acceleration = rocket.speed * 5;
     const maxSpeed = rocket.speed;
@@ -1368,6 +1586,7 @@
   }
 
   startButton.addEventListener('click', startGame);
+  soundButton.addEventListener('click', () => setSoundEnabled(!audioEnabled));
   pauseButton.addEventListener('click', togglePause);
   restartButton.addEventListener('click', restartGame);
   resumeButton.addEventListener('click', togglePause);
@@ -1433,11 +1652,13 @@
     keys.clear();
     touchDirections.clear();
     touchButtons.forEach((button) => button.classList.remove('pressed'));
+    setThrusterActive(false);
   });
   window.addEventListener('resize', resizeCanvas);
 
   bestScoreElement.textContent = formatScore(bestScore);
   applyTheme(loadTheme());
+  updateSoundButton();
   resizeCanvas();
   draw();
 })();

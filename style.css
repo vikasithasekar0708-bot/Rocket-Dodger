@@ -204,6 +204,13 @@ button { font: inherit; }
 }
 
 .topbar-label { display: flex; align-items: center; gap: 9px; color: #8e97b0; font-size: 10px; }
+.topbar-tools { display: flex; align-items: center; gap: 18px; }
+.sound-toggle { min-height: 30px; padding: 0 9px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(var(--theme-accent-rgb), 0.3); border-radius: 5px; color: #aebfe0; background: rgba(var(--theme-accent-rgb), 0.08); font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: 0.08em; cursor: pointer; transition: color 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease; }
+.sound-toggle:hover { color: #fff; border-color: rgba(var(--theme-accent-rgb), 0.75); background: rgba(var(--theme-accent-rgb), 0.17); box-shadow: 0 0 14px rgba(var(--theme-accent-rgb), 0.2); }
+.sound-toggle[aria-pressed="true"] { color: var(--theme-accent-bright); border-color: rgba(var(--theme-accent-rgb), 0.55); }
+.sound-toggle:focus-visible { outline: 2px solid var(--theme-accent-bright); outline-offset: 3px; }
+.sound-icon { color: var(--theme-accent); font-size: 15px; line-height: 1; }
+.sound-toggle:disabled { opacity: 0.5; cursor: not-allowed; }
 .live-dot, .hud-indicator { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px rgba(196, 243, 107, 0.7); }
 .game-content { width: min(860px, 100%); margin: auto; padding: 48px 0 34px; }
 .intro { margin-bottom: 25px; text-align: center; }
@@ -370,6 +377,9 @@ body[data-theme="green"] .nebula-blue { background: radial-gradient(ellipse, rgb
   .planet-ice { top: 13%; left: 4%; }
   .nebula { opacity: 0.13; }
   .topbar { min-height: 62px; }
+  .topbar-tools { gap: 0; }
+  .topbar-label { display: none; }
+  .sound-toggle { min-height: 28px; padding: 0 7px; font-size: 7px; }
   .topbar-label { font-size: 8px; }
   .game-content { padding: 35px 0 28px; }
   .game-hud { min-height: 76px; padding: 6px 8px; grid-template-columns: minmax(70px, 0.82fr) minmax(105px, 1.08fr) minmax(96px, 0.95fr); gap: 5px; }
