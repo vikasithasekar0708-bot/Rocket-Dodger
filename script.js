@@ -63,7 +63,7 @@
   }
 
   function resetGame() {
-    rocket = { x: 150, y: HEIGHT / 2, radius: 17, speed: 330, tilt: 0 };
+    rocket = { x: 150, y: HEIGHT - 58, radius: 17, speed: 330, tilt: 0 };
     asteroids = [];
     score = 0;
     spawnTimer = 0;
@@ -203,30 +203,143 @@
   }
 
   function drawRocket() {
-    const ship = rocket || { x: 150, y: HEIGHT / 2, radius: 17, tilt: 0 };
+    const ship = rocket || { x: 150, y: HEIGHT - 58, radius: 17, tilt: 0 };
+    const time = performance.now() / 1000;
+    const pulse = 0.82 + Math.sin(time * 18) * 0.12 + Math.random() * 0.12;
+    const thrusting = state === 'playing';
     ctx.save();
     ctx.translate(ship.x, ship.y);
     ctx.rotate(ship.tilt);
 
-    if (state === 'playing') {
-      const flameLength = 12 + Math.random() * 12;
-      const flame = ctx.createLinearGradient(-18, 0, -18 - flameLength, 0);
-      flame.addColorStop(0, 'rgba(255, 188, 94, 0.95)');
-      flame.addColorStop(1, 'rgba(255, 99, 86, 0)');
-      ctx.fillStyle = flame;
-      ctx.beginPath(); ctx.moveTo(-14, -6); ctx.lineTo(-14 - flameLength, 0); ctx.lineTo(-14, 6); ctx.closePath(); ctx.fill();
+    // Soft engine aura and layered animated exhaust trail.
+    const engineGlow = ctx.createRadialGradient(-23, 0, 1, -23, 0, thrusting ? 45 * pulse : 28 * pulse);
+    engineGlow.addColorStop(0, thrusting ? 'rgba(141, 239, 255, 0.58)' : 'rgba(141, 200, 255, 0.34)');
+    engineGlow.addColorStop(0.35, 'rgba(105, 160, 255, 0.18)');
+    engineGlow.addColorStop(1, 'rgba(94, 117, 255, 0)');
+    ctx.fillStyle = engineGlow;
+    ctx.beginPath(); ctx.ellipse(-23, 0, thrusting ? 48 * pulse : 31 * pulse, 22 * pulse, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (thrusting) {
+      const flameLength = 27 + Math.random() * 20;
+      const outerFlame = ctx.createLinearGradient(-19, 0, -19 - flameLength, 0);
+      outerFlame.addColorStop(0, 'rgba(169, 244, 255, 0.96)');
+      outerFlame.addColorStop(0.24, 'rgba(99, 177, 255, 0.83)');
+      outerFlame.addColorStop(0.68, 'rgba(127, 111, 255, 0.38)');
+      outerFlame.addColorStop(1, 'rgba(127, 111, 255, 0)');
+      ctx.fillStyle = outerFlame;
+      ctx.beginPath(); ctx.moveTo(-17, -7); ctx.quadraticCurveTo(-31, -3, -19 - flameLength, Math.sin(time * 27) * 3); ctx.quadraticCurveTo(-31, 4, -17, 7); ctx.closePath(); ctx.fill();
+
+      const coreFlame = ctx.createLinearGradient(-18, 0, -49 - flameLength * 0.28, 0);
+      coreFlame.addColorStop(0, '#f4ffff');
+      coreFlame.addColorStop(0.42, '#a9f5ff');
+      coreFlame.addColorStop(1, 'rgba(134, 200, 255, 0)');
+      ctx.fillStyle = coreFlame;
+      ctx.beginPath(); ctx.moveTo(-17, -3.2); ctx.quadraticCurveTo(-31, -1, -39 - flameLength * 0.32, 0); ctx.quadraticCurveTo(-31, 1, -17, 3.2); ctx.closePath(); ctx.fill();
+
+      for (let index = 0; index < 3; index += 1) {
+        const sparkX = -28 - Math.random() * (flameLength + 10);
+        const sparkY = (Math.random() - 0.5) * 15;
+        ctx.globalAlpha = 0.35 + Math.random() * 0.65;
+        ctx.fillStyle = index % 2 ? '#f6d5ff' : '#a9faff';
+        ctx.beginPath(); ctx.arc(sparkX, sparkY, 0.7 + Math.random() * 1.1, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      const idleFlame = ctx.createLinearGradient(-18, 0, -37, 0);
+      idleFlame.addColorStop(0, 'rgba(160, 239, 255, 0.78)');
+      idleFlame.addColorStop(1, 'rgba(110, 150, 255, 0)');
+      ctx.fillStyle = idleFlame;
+      ctx.beginPath(); ctx.moveTo(-18, -3); ctx.lineTo(-38 * pulse, 0); ctx.lineTo(-18, 3); ctx.closePath(); ctx.fill();
     }
 
-    ctx.shadowColor = 'rgba(196, 243, 107, 0.55)';
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = '#c4f36b';
-    ctx.beginPath();
-    ctx.moveTo(22, 0); ctx.lineTo(-14, -14); ctx.lineTo(-9, 0); ctx.lineTo(-14, 14); ctx.closePath(); ctx.fill();
+    // Pair of swept stabilizer fins, with inset panels and illuminated edges.
+    ctx.shadowColor = 'rgba(113, 169, 255, 0.5)';
+    ctx.shadowBlur = 9;
+    const finGradient = ctx.createLinearGradient(-20, -17, 5, 0);
+    finGradient.addColorStop(0, '#53688e');
+    finGradient.addColorStop(0.55, '#c6d6f1');
+    finGradient.addColorStop(1, '#7389b2');
+    ctx.fillStyle = finGradient;
+    ctx.strokeStyle = 'rgba(218, 234, 255, 0.72)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.moveTo(-12, -5); ctx.lineTo(-26, -17); ctx.lineTo(-23, -5); ctx.lineTo(-16, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-12, 5); ctx.lineTo(-26, 17); ctx.lineTo(-23, 5); ctx.lineTo(-16, 1); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#f2f5ff';
-    ctx.beginPath(); ctx.ellipse(2, 0, 8, 5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#6881a9';
-    ctx.beginPath(); ctx.arc(4, 0, 2.4, 0, Math.PI * 2); ctx.fill();
+
+    // Exhaust bell and metallic chassis.
+    const nozzleGradient = ctx.createLinearGradient(-22, -7, -13, 7);
+    nozzleGradient.addColorStop(0, '#24334f');
+    nozzleGradient.addColorStop(0.5, '#a8bedf');
+    nozzleGradient.addColorStop(1, '#435777');
+    ctx.fillStyle = nozzleGradient;
+    ctx.strokeStyle = '#d6e5ff';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-20, -6); ctx.lineTo(-11, -8); ctx.lineTo(-9, 0); ctx.lineTo(-11, 8); ctx.lineTo(-20, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#7cecff';
+    ctx.shadowColor = '#7cecff';
+    ctx.shadowBlur = 12 * pulse;
+    ctx.beginPath(); ctx.ellipse(-17, 0, 3.5, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    const hullGradient = ctx.createLinearGradient(0, -12, 0, 12);
+    hullGradient.addColorStop(0, '#f8fbff');
+    hullGradient.addColorStop(0.24, '#9eb3d6');
+    hullGradient.addColorStop(0.48, '#edf4ff');
+    hullGradient.addColorStop(0.72, '#788eaf');
+    hullGradient.addColorStop(1, '#dbe6f8');
+    ctx.shadowColor = 'rgba(144, 182, 255, 0.56)';
+    ctx.shadowBlur = 15;
+    ctx.fillStyle = hullGradient;
+    ctx.strokeStyle = '#ecf4ff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(29, 0);
+    ctx.lineTo(17, -5);
+    ctx.lineTo(-8, -10);
+    ctx.lineTo(-18, -7);
+    ctx.lineTo(-15, 0);
+    ctx.lineTo(-18, 7);
+    ctx.lineTo(-8, 10);
+    ctx.lineTo(17, 5);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Nose cone, canopy, centerline and small mechanical details.
+    const noseGradient = ctx.createLinearGradient(14, -5, 29, 0);
+    noseGradient.addColorStop(0, '#d8e6ff');
+    noseGradient.addColorStop(0.6, '#ffffff');
+    noseGradient.addColorStop(1, '#a9c8ff');
+    ctx.fillStyle = noseGradient;
+    ctx.beginPath(); ctx.moveTo(29, 0); ctx.lineTo(14, -5); ctx.lineTo(18, 0); ctx.lineTo(14, 5); ctx.closePath(); ctx.fill();
+
+    const canopyGradient = ctx.createLinearGradient(2, -6, 8, 5);
+    canopyGradient.addColorStop(0, '#efffff');
+    canopyGradient.addColorStop(0.35, '#5de2ff');
+    canopyGradient.addColorStop(1, '#5069b1');
+    ctx.fillStyle = canopyGradient;
+    ctx.strokeStyle = 'rgba(237, 250, 255, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(5, 0, 7.4, 4.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.beginPath(); ctx.ellipse(3, -1.6, 2.2, 1, -0.3, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(65, 92, 136, 0.8)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(-7, -8); ctx.lineTo(-7, 8); ctx.moveTo(-11, 0); ctx.lineTo(14, 0); ctx.stroke();
+    ctx.fillStyle = '#baf36f';
+    ctx.shadowColor = '#c4f36b';
+    ctx.shadowBlur = 8;
+    ctx.fillRect(-10, -1, 5, 2);
+    ctx.fillStyle = '#ffcb7a';
+    ctx.fillRect(-14, -6, 2, 2);
+    ctx.fillRect(-14, 4, 2, 2);
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = 'rgba(42, 59, 88, 0.82)';
+    for (const rivetY of [-7, 7]) {
+      ctx.beginPath(); ctx.arc(-3, rivetY, 0.8, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.restore();
   }
 
