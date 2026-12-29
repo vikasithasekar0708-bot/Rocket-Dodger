@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070b18">
+  <meta name="description" content="Pilot your rocket through a field of asteroids in Rocket Dodger.">
+  <title>Rocket Dodger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="Rocket Dodger home">
+        <span class="wordmark-icon" aria-hidden="true">✦</span>
+        <span>ORBITAL<span class="wordmark-light">ARCADE</span></span>
+      </a>
+      <span class="topbar-label"><span class="live-dot"></span> FLIGHT SYSTEMS ONLINE</span>
+    </header>
+
+    <section class="game-content" aria-labelledby="game-title">
+      <div class="intro">
+        <p class="eyebrow">A LITTLE SPACE, A LOT OF DANGER</p>
+        <h1 id="game-title">ROCKET <span>DODGER</span></h1>
+        <p class="subtitle">Keep moving. The asteroid field doesn't.</p>
+      </div>
+
+      <section class="game-frame" aria-label="Rocket Dodger game">
+        <div class="game-hud" aria-live="polite">
+          <div class="hud-item">
+            <span class="hud-label">DISTANCE</span>
+            <span class="hud-value" id="score">00000</span>
+          </div>
+          <div class="hud-center"><span class="hud-indicator"></span><span id="game-status">STANDBY</span></div>
+          <div class="hud-item hud-right">
+            <span class="hud-label">BEST RUN</span>
+            <span class="hud-value" id="best-score">00000</span>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="game-canvas" width="960" height="600" aria-label="Game field. Use arrow keys or WASD to move the rocket.">
+            Your browser does not support HTML canvas. Please use a modern browser to play.
+          </canvas>
+          <div class="game-overlay" id="game-overlay">
+            <div class="overlay-card">
+              <div class="rocket-badge" aria-hidden="true">✦</div>
+              <p class="overlay-kicker" id="overlay-kicker">PILOT, YOUR SHIP IS READY</p>
+              <h2 id="overlay-title">Ready for<br>liftoff?</h2>
+              <p class="overlay-copy" id="overlay-copy">Dodge the incoming asteroids and see how far you can fly.</p>
+              <button class="launch-button" id="start-button" type="button">
+                <span id="button-label">START FLIGHT</span><span aria-hidden="true">↗</span>
+              </button>
+              <p class="overlay-hint">PRESS <kbd>ENTER</kbd> TO LAUNCH</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="game-footer">
+          <div class="controls-hint"><span class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>or</span><span class="key-group"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span><span>to steer</span></div>
+          <span class="footer-note"><span class="asteroid-icon" aria-hidden="true">✹</span> AVOID THE ASTEROIDS</span>
+        </div>
+      </section>
+
+      <p class="below-note"><span>01</span> &nbsp; AVOID. SURVIVE. REPEAT.</p>
+    </section>
+
+    <footer class="site-footer"><span>ORBITAL ARCADE © 2026</span><span>BUILT FOR THE BRAVE</span></footer>
+  </main>
+</body>
+</html>
